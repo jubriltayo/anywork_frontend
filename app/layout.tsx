@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Syne, DM_Sans } from "next/font/google";
+import { ThemeProvider } from "@/lib/theme-provider";
 import { AuthProvider } from "@/lib/contexts/auth-context";
 import { NotificationProvider } from "@/lib/contexts/notification-context";
 import "./globals.css";
@@ -17,8 +18,19 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "AnyWork — Hire Faster. Search Smarter.",
-  description: "The job board built for employers who move fast and candidates who mean business.",
+  title: {
+    template: "%s — Anywork",
+    default: "Anywork — Find work anywhere, hire talent anywhere",
+  },
+  description:
+    "Anywork is the modern job board connecting job seekers and employers. Find your next role or hire great talent — anywhere.",
+  openGraph: {
+    siteName: "Anywork",
+    title: "Anywork — Find work anywhere, hire talent anywhere",
+    description:
+      "Anywork is the modern job board connecting job seekers and employers.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({
@@ -27,13 +39,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${syne.variable} ${dmSans.variable} font-sans antialiased bg-[#0a0a0f] text-white`}>
-        <AuthProvider>
-          <NotificationProvider>
-            {children}
-          </NotificationProvider>
-        </AuthProvider>
+    <html lang="en" suppressHydrationWarning className="scroll-smooth">
+      <body className={`${syne.variable} ${dmSans.variable} antialiased`}>
+        <ThemeProvider>
+          <AuthProvider>
+            <NotificationProvider>{children}</NotificationProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

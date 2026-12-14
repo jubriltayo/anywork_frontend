@@ -1,46 +1,317 @@
 @import "tailwindcss";
 
+/* ── Design tokens (light) ── */
 :root {
+  /* Fonts (loaded via next/font in layout.tsx) */
   --font-sans: var(--font-dm-sans), system-ui, sans-serif;
   --font-display: var(--font-syne), system-ui, sans-serif;
+
+  /* Type scale (px: 12/14/16/18/20/24/30/36/48) */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.5;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.4;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.3;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.25;
+  --text-6xl: 3rem;
+  --text-6xl--line-height: 1.1;
+
+  /* Shape (4px grid) */
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
+
+  /* Colour — light */
+  --color-primary: #0F766E;
+  --color-primary-hover: #115E59;
+  --color-primary-subtle: #F0FDFA;
+  --color-primary-foreground: #FFFFFF;
+
+  --color-accent: #F59E0B;
+  --color-accent-subtle: #FFF7ED;
+  --color-accent-foreground: #0F172A;
+
+  --color-success: #16A34A;
+  --color-success-foreground: #0F172A;
+  --color-warning: #D97706;
+  --color-warning-foreground: #0F172A;
+  --color-danger: #DC2626;
+  --color-danger-foreground: #0F172A;
+  --color-info: #0284C7;
+  --color-info-foreground: #0F172A;
+
+  --color-link: #0C5A57;
+
+  --color-bg: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+  --color-text: #0F172A;
+  --color-text-muted: #475569;   /* contrast-refined: passes 4.5:1 on bg */
+  --color-text-muted-soft: #94A3B8;
+  --color-placeholder: #94A3B8;
+
+  --color-ring: #0F766E;
+
+  /* Depth */
+  --shadow-soft: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+  --shadow-card: 0 10px 15px -3px rgb(0 0 0 / 0.06), 0 4px 6px -4px rgb(0 0 0 / 0.04);
+  --shadow-modal: 0 20px 25px -5px rgb(0 0 0 / 0.08), 0 10px 10px -5px rgb(0 0 0 / 0.04);
 }
 
+/* ── Design tokens (dark) ── */
+.dark {
+  /* Colour — dark (designed, not inverted) */
+  --color-primary: #2DD4BF;
+  --color-primary-hover: #5EEADB;
+  --color-primary-subtle: rgba(45, 212, 191, 0.10);
+  --color-primary-foreground: #0B1120;
+
+  --color-accent: #F59E0B;
+  --color-accent-subtle: rgba(245, 158, 11, 0.10);
+  --color-accent-foreground: #111827;
+
+  --color-success: #16A34A;
+  --color-success-foreground: #111827;
+  --color-warning: #D97706;
+  --color-warning-foreground: #111827;
+  --color-danger: #DC2626;
+  --color-danger-foreground: #111827;
+  --color-info: #0284C7;
+  --color-info-foreground: #111827;
+
+  --color-link: #2DD4BF;
+
+  --color-bg: #0B1120;
+  --color-surface: #111827;
+  --color-border: #1F2937;
+  --color-border-strong: #374151;
+  --color-text: #E5E7EB;
+  --color-text-muted: #9CA3AF;
+  --color-text-muted-soft: #6B7280;
+  --color-placeholder: #6B7280;
+
+  --color-ring: #2DD4BF;
+
+  --shadow-soft: 0 1px 3px 0 rgb(0 0 0 / 0.45), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+  --shadow-card: 0 20px 25px -5px rgb(0 0 0 / 0.35), 0 10px 10px -5px rgb(0 0 0 / 0.22);
+  --shadow-modal: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+}
+
+@theme {
+  /* Typography */
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-display: var(--font-syne), system-ui, sans-serif;
+
+  /* Type scale */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.5;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.4;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.3;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.25;
+  --text-6xl: 3rem;
+  --text-6xl--line-height: 1.1;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
+
+  /* Colour (light) */
+  --color-primary: #0F766E;
+  --color-primary-hover: #115E59;
+  --color-primary-subtle: #F0FDFA;
+  --color-primary-foreground: #FFFFFF;
+
+  --color-accent: #F59E0B;
+  --color-accent-subtle: #FFF7ED;
+  --color-accent-foreground: #0F172A;
+
+  --color-success: #16A34A;
+  --color-success-foreground: #0F172A;
+  --color-warning: #D97706;
+  --color-warning-foreground: #0F172A;
+  --color-danger: #DC2626;
+  --color-danger-foreground: #0F172A;
+  --color-info: #0284C7;
+  --color-info-foreground: #0F172A;
+
+  --color-link: #0C5A57;
+
+  --color-bg: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+  --color-text: #0F172A;
+  --color-text-muted: #475569;
+  --color-text-muted-soft: #94A3B8;
+  --color-placeholder: #94A3B8;
+
+  --color-ring: #0F766E;
+
+  /* Depth */
+  --shadow-soft: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+  --shadow-card: 0 10px 15px -3px rgb(0 0 0 / 0.06), 0 4px 6px -4px rgb(0 0 0 / 0.04);
+  --shadow-modal: 0 20px 25px -5px rgb(0 0 0 / 0.08), 0 10px 10px -5px rgb(0 0 0 / 0.04);
+}
+
+.dark {
+  @theme {
+    /* Colour (dark) */
+    --color-primary: #2DD4BF;
+    --color-primary-hover: #5EEADB;
+    --color-primary-subtle: rgba(45, 212, 191, 0.10);
+    --color-primary-foreground: #0B1120;
+
+    --color-accent: #F59E0B;
+    --color-accent-subtle: rgba(245, 158, 11, 0.10);
+    --color-accent-foreground: #111827;
+
+    --color-success: #16A34A;
+    --color-success-foreground: #111827;
+    --color-warning: #D97706;
+    --color-warning-foreground: #111827;
+    --color-danger: #DC2626;
+    --color-danger-foreground: #111827;
+    --color-info: #0284C7;
+    --color-info-foreground: #111827;
+
+    --color-link: #2DD4BF;
+
+    --color-bg: #0B1120;
+    --color-surface: #111827;
+    --color-border: #1F2937;
+    --color-border-strong: #374151;
+    --color-text: #E5E7EB;
+    --color-text-muted: #9CA3AF;
+    --color-text-muted-soft: #6B7280;
+    --color-placeholder: #6B7280;
+
+    --color-ring: #2DD4BF;
+
+    /* Depth */
+    --shadow-soft: 0 1px 3px 0 rgb(0 0 0 / 0.45), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+    --shadow-card: 0 20px 25px -5px rgb(0 0 0 / 0.35), 0 10px 10px -5px rgb(0 0 0 / 0.22);
+    --shadow-modal: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* ── Base ── */
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-bg);
+  line-height: 1.6;
+  overflow-x: hidden;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
+  line-height: 1.25;
+  color: var(--color-text);
+  tracking: tighter;
 }
 
-/* Utility */
-.font-display {
-  font-family: var(--font-display);
+a {
+  color: var(--color-link);
+  text-decoration: none;
+  transition: color 150ms ease-out;
+}
+
+a:hover {
+  color: var(--color-primary-hover);
+}
+
+input, textarea, select, button {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: inherit;
+}
+
+button:disabled {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+/* Focus rings */
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-ring);
+  border-radius: var(--radius-control);
+}
+
+/* Selection */
+::selection {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
 }
 
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a0a0f;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.15);
-  border-radius: 3px;
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
 }
 
-/* Selection */
-::selection {
-  background: rgba(232, 255, 71, 0.3);
-  color: white;
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-/* Marquee animation */
+/* Marquee (reduced-motion safe via wrapper class) */
 @keyframes marquee {
   from { transform: translateX(0); }
   to { transform: translateX(-33.333%); }
@@ -48,3 +319,7 @@ h1, h2, h3, h4, h5, h6 {
 .animate-marquee {
   animation: marquee 30s linear infinite;
 }
+
+/* Utility shorthands for tokens used directly in inline styles / svg */
+.bg-panel { background: var(--color-surface); }
+.text-panel { color: var(--color-text); }
