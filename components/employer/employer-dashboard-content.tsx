@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useRouter } from "next/navigation";
 import { EmployerService } from "@/lib/services/employer";
 import { AnalyticsService } from "@/lib/services/analytics";
 import type { Employer, Job, Analytics } from "@/lib/types/api";
@@ -25,6 +26,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 export function EmployerDashboardContent() {
   const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "employer") router.push("/dashboard");
+  }, [user, router]);
+
   const [profile, setProfile] = useState<Employer | null>(null);
   const [analytics, setAnalytics] = useState<Analytics[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);

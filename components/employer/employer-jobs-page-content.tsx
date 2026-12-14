@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useRouter } from "next/navigation";
 import { EmployerService } from "@/lib/services/employer";
 import { formatJobType, getRelativeTime } from "@/lib/utils/job";
 import type { Job } from "@/lib/types/api";
@@ -25,7 +26,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDate } from "@/lib/utils";
 
 export function EmployerJobsPageContent() {
-  const { requireAuth } = useAuth();
+  const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "employer") router.push("/dashboard");
+  }, [user, router]);
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);

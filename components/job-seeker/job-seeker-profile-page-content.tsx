@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useRouter } from "next/navigation";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import type { JobSeeker, Resume, Skill } from "@/lib/types/api";
 import Link from "next/link";
@@ -32,6 +33,12 @@ import { formatDate } from "@/lib/utils";
 
 export function JobSeekerProfilePageContent() {
   const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "job_seeker") router.push("/dashboard");
+  }, [user, router]);
+
   const [profile, setProfile] = useState<JobSeeker | null>(null);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useRouter } from "next/navigation";
 import { EmployerService } from "@/lib/services/employer";
 import type { Job, Application } from "@/lib/types/api";
 import Link from "next/link";
@@ -36,7 +37,13 @@ const STATUS_CONFIG: Record<string, { label: string; variant: string }> = {
 };
 
 export function EmployerApplicationsPageContent() {
-  const { requireAuth } = useAuth();
+  const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "employer") router.push("/dashboard");
+  }, [user, router]);
+
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selectedJob, setSelectedJob] = useState<string | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);

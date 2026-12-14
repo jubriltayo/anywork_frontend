@@ -3,6 +3,7 @@
 import type React from "react";
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useRouter } from "next/navigation";
 import { EmployerService } from "@/lib/services/employer";
 import type { Employer } from "@/lib/types/api";
 import Link from "next/link";
@@ -16,6 +17,12 @@ const labelClass = "block text-text font-semibold text-sm mb-2";
 
 export function EmployerProfilePageContent() {
   const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "employer") router.push("/dashboard");
+  }, [user, router]);
+
   const [profile, setProfile] = useState<Employer | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

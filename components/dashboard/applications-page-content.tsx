@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useRouter } from "next/navigation";
 import { useApplications } from "@/lib/hooks/use-applications";
 import Link from "next/link";
 import {
@@ -25,7 +26,13 @@ const STATUS_CONFIG: Record<string, { label: string; variant: string }> = {
 };
 
 export function ApplicationsPageContent() {
-  const { requireAuth } = useAuth();
+  const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "job_seeker") router.push("/dashboard");
+  }, [user, router]);
+
   const {
     applications,
     loading,
