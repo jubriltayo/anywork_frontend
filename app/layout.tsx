@@ -40,6 +40,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className="scroll-smooth">
+      <head>
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="alternate icon" href="/favicon.ico" />
+      </head>
       <body className={`${syne.variable} ${dmSans.variable} antialiased`}>
         <ThemeProvider>
           <AuthProvider>
