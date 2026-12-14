@@ -96,7 +96,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (context === undefined) {
-    throw new Error("useTheme must be used within a ThemeProvider");
+    // During SSR / before ThemeProvider mounts, return a safe default.
+    return { theme: "system", resolved: "light", setTheme: () => {}, toggleTheme: () => {} };
   }
   return context;
 }
