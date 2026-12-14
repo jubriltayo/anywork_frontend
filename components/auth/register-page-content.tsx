@@ -5,32 +5,64 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthService } from "@/lib/services/auth";
-import { Mail, Lock, ArrowRight, Eye, EyeOff, Briefcase, User, Building2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, User, Building2, ArrowRight } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+type Role = "job_seeker" | "employer";
+
+const ROLE_OPTIONS: Record<Role, { label: string; description: string; icon: React.ElementType }> = {
+  job_seeker: {
+    label: "I'm looking for work",
+    description: "Browse jobs, upload your resume, and track applications.",
+    icon: User,
+  },
+  employer: {
+    label: "I'm hiring talent",
+    description: "Post jobs, review applications, and manage your company profile.",
+    icon: Building2,
+  },
+};
 
 export function RegisterPageContent() {
   const router = useRouter();
-  const [role, setRole] = useState<"job_seeker" | "employer">("employer");
+  const [role, setRole] = useState<Role>("job_seeker");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+  }>({});
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (AuthService.isAuthenticated()) router.push("/dashboard");
   }, [router]);
 
+  const RoleIcon = ROLE_OPTIONS[role].icon;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setFieldErrors({});
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    let clientError: string | null = null;
+    if (!email) clientError = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      clientError = "Invalid email format";
+    else if (!password) clientError = "Password is required";
+    else if (password.length < 8)
+      clientError = "Password must be at least 8 characters";
+    else if (password !== confirmPassword)
+      clientError = "Passwords do not match";
+
+    if (clientError) {
+      setError(clientError);
       return;
     }
 
@@ -40,7 +72,8 @@ export function RegisterPageContent() {
       if (response.success) {
         router.push("/login");
       } else {
-        setError(response.error || "Registration failed");
+        const msg = response.error || "Registration failed";
+        setError(msg);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
@@ -50,179 +83,193 @@ export function RegisterPageContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex flex-col justify-center px-6 py-16">
-      <div className="max-w-lg mx-auto w-full">
-        {/* Logo */}
-        <Link href="/" className="inline-flex items-center gap-2 mb-10 group">
-          <div className="w-8 h-8 rounded-lg bg-[#e8ff47] flex items-center justify-center">
-            <span className="text-[#0a0a0f] font-black text-sm">AW</span>
-          </div>
-          <span className="text-white font-bold text-lg">AnyWork</span>
-        </Link>
+    <div className="bg-background min-h-screen flex flex-col lg:flex-row">
+      {/* Left — form */}
+      <div className="flex-1 flex flex-col justify-center px-6 py-12 lg:px-12 lg:py-24">
+        <div className="max-w-md w-full mx-auto lg:mx-0">
+          <Link href="/" className="inline-flex items-center gap-2.5 mb-10 group">
+            <Logo variant="mark" size={30} />
+            <span className="font-display font-bold text-text tracking-tight">
+              Anywork
+            </span>
+          </Link>
 
-        <h1 className="text-3xl font-black text-white tracking-tight font-display mb-2">
-          Create your account
-        </h1>
-        <p className="text-white/40 mb-10">
-          Join AnyWork and start in minutes
-        </p>
+          <h1 className="font-display text-3xl font-bold text-text tracking-tight mb-2">
+            Create your account
+          </h1>
+          <p className="text-text-muted text-lg mb-10">
+            Join AnyWork and start in minutes
+          </p>
 
-        {/* Role toggle */}
-        <div className="grid grid-cols-2 gap-3 mb-8">
-          <button
-            type="button"
-            onClick={() => setRole("job_seeker")}
-            className={`flex items-center gap-3 px-5 py-4 rounded-xl border transition-all text-left ${
-              role === "job_seeker"
-                ? "border-[#e8ff47]/50 bg-[#e8ff47]/5"
-                : "border-white/10 bg-white/[0.02] hover:bg-white/[0.04]"
-            }`}
-          >
-            <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-              role === "job_seeker" ? "bg-[#e8ff47]/15" : "bg-white/5"
-            }`}>
-              <User className={`w-4 h-4 ${role === "job_seeker" ? "text-[#e8ff47]" : "text-white/30"}`} />
-            </div>
-            <div>
-              <p className={`text-sm font-bold ${role === "job_seeker" ? "text-white" : "text-white/50"}`}>
-                Job Seeker
-              </p>
-              <p className="text-white/30 text-xs">Find your next role</p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setRole("employer")}
-            className={`flex items-center gap-3 px-5 py-4 rounded-xl border transition-all text-left ${
-              role === "employer"
-                ? "border-[#e8ff47]/50 bg-[#e8ff47]/5"
-                : "border-white/10 bg-white/[0.02] hover:bg-white/[0.04]"
-            }`}
-          >
-            <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-              role === "employer" ? "bg-[#e8ff47]/15" : "bg-white/5"
-            }`}>
-              <Building2 className={`w-4 h-4 ${role === "employer" ? "text-[#e8ff47]" : "text-white/30"}`} />
-            </div>
-            <div>
-              <p className={`text-sm font-bold ${role === "employer" ? "text-white" : "text-white/50"}`}>
-                Employer
-              </p>
-              <p className="text-white/30 text-xs">Hire top talent</p>
-            </div>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Email */}
-          <div>
-            <label className="block text-white/60 text-xs font-semibold uppercase tracking-widest mb-2">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                required
-                className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-3.5 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-[#e8ff47]/50 focus:bg-white/[0.07] transition-all"
-              />
-            </div>
+          {/* Role choice */}
+          <div className="grid grid-cols-2 gap-4 mb-10">
+            {Object.entries(ROLE_OPTIONS).map(([key, opt]) => {
+              const r = key as Role;
+              const Icon = opt.icon;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setRole(r)}
+                  className={cn(
+                    "flex flex-col items-start gap-3 p-5 rounded-card border transition-all",
+                    role === r
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-surface hover:border-primary/50 hover:bg-primary/5"
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <Icon className={`w-5 h-5 ${role === r ? "text-primary" : "text-text-muted"}`} />
+                    <span className={cn(
+                      "font-semibold text-text",
+                      role === r ? "text-primary" : ""
+                    )}>{opt.label}</span>
+                  </div>
+                  <p className="text-text-muted text-sm leading-relaxed">
+                    {opt.description}
+                  </p>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Password */}
-          <div>
-            <label className="block text-white/60 text-xs font-semibold uppercase tracking-widest mb-2">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min. 8 characters"
-                required
-                className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-12 py-3.5 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-[#e8ff47]/50 focus:bg-white/[0.07] transition-all"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-white/20 hover:text-white/50 transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Email */}
+            <div className="space-y-2">
+              <label className="block text-text font-semibold text-sm">Email address</label>
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  required
+                  error={Boolean(fieldErrors.email)}
+                />
+              </div>
+              {fieldErrors.email && (
+                <p className="text-destructive text-xs">{fieldErrors.email}</p>
+              )}
             </div>
-          </div>
 
-          {/* Confirm password */}
-          <div>
-            <label className="block text-white/60 text-xs font-semibold uppercase tracking-widest mb-2">
-              Confirm Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-              <input
+            {/* Password */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block text-text font-semibold text-sm">Password</label>
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min. 8 characters"
+                  required
+                  error={Boolean(fieldErrors.password)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text transition-colors"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <p className="text-destructive text-xs">{fieldErrors.password}</p>
+              )}
+            </div>
+
+            {/* Confirm password */}
+            <div className="space-y-2">
+              <label className="block text-text font-semibold text-sm">Confirm password</label>
+              <Input
                 type={showPassword ? "text" : "password"}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat your password"
                 required
-                className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-3.5 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-[#e8ff47]/50 focus:bg-white/[0.07] transition-all"
               />
             </div>
-          </div>
 
-          {/* Role context hint */}
-          <div className="flex items-start gap-3 px-4 py-3.5 rounded-xl bg-white/[0.03] border border-white/5">
-            {role === "employer" ? (
-              <Briefcase className="w-4 h-4 text-[#e8ff47] mt-0.5 shrink-0" />
-            ) : (
-              <User className="w-4 h-4 text-[#e8ff47] mt-0.5 shrink-0" />
-            )}
-            <p className="text-white/40 text-xs leading-relaxed">
-              {role === "employer"
-                ? "You'll be able to post jobs, review applications, and manage your company profile from the employer dashboard."
-                : "You'll be able to browse jobs, upload your resume, and track all your applications in one place."}
-            </p>
-          </div>
-
-          {/* Error */}
-          {error && (
-            <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-              {error}
+            {/* Role hint */}
+            <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 flex items-start gap-3">
+              <div className={`w-5 h-5 rounded bg-primary flex items-center justify-center text-primary-foreground shrink-0 mt-0.5`}>
+                <RoleIcon className="w-3 h-3" />
+              </div>
+              <p className="text-text text-sm leading-relaxed">
+                {role === "employer"
+                  ? "You'll be able to post jobs, review applications, and manage your company profile."
+                  : "You'll be able to browse jobs, upload your resume, and track all your applications."}
+              </p>
             </div>
-          )}
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="group w-full flex items-center justify-center gap-2 px-6 py-4 bg-[#e8ff47] text-[#0a0a0f] font-black rounded-xl hover:bg-[#d4eb3a] disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm"
-          >
-            {loading ? (
-              <span className="flex items-center gap-2">
-                <span className="w-4 h-4 rounded-full border-2 border-[#0a0a0f]/30 border-t-[#0a0a0f] animate-spin" />
-                Creating account…
-              </span>
-            ) : (
-              <>
-                Create Account
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-              </>
+            {/* General error */}
+            {error && (
+              <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive text-sm">
+                {error}
+              </div>
             )}
-          </button>
-        </form>
 
-        <p className="text-white/30 text-sm mt-8 text-center">
-          Already have an account?{" "}
-          <Link href="/login" className="text-[#e8ff47] font-semibold hover:underline">
-            Sign in
-          </Link>
-        </p>
+            {/* Submit */}
+            <Button type="submit" disabled={loading} className="w-full">
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="w-4 h-4 rounded-full border-2 border-primary-foreground border-t-primary-foreground/30 animate-spin" />
+                  Creating account…
+                </span>
+              ) : (
+                <>
+                  Create account <ArrowRight className="w-4 h-4 ml-2" />
+                </>
+              )}
+            </Button>
+          </form>
+
+          <p className="text-text-muted text-sm mt-8 text-center">
+            Already have an account?{" "}
+            <Link href="/login" className="text-primary font-medium hover:underline">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </div>
+
+      {/* Right — brand panel (hidden on mobile) */}
+      <div className="hidden lg:flex flex-1 flex-col justify-between border-l border-border/50 p-16 bg-primary/5">
+        <div className="relative">
+          <div className="absolute inset-0 pointer-events-none opacity-40" style={{ backgroundImage: `radial-gradient(circle at 80% 20%, var(--color-primary) 0%, transparent 40%)` }} />
+          <p className="text-text font-semibold text-xs uppercase tracking-wider mb-6 relative z-10">
+            Find work anywhere, hire talent anywhere
+          </p>
+          <div className="flex flex-wrap gap-4 relative z-10">
+            {["Lagos", "Nairobi", "Accra", "Johannesburg", "Kampala", "Dakar"].map((city) => (
+              <span
+                key={city}
+                className="px-4 py-2 rounded-lg border border-border/60 bg-surface text-text-muted text-sm hover:border-primary/50 transition-colors"
+              >
+                {city}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative mt-16">
+          <div className="text-3xl font-display font-bold text-text tracking-tight leading-tight max-w-md relative z-10">
+            "The modern job board for the African tech market and beyond."
+          </div>
+          <div className="mt-8 flex items-center gap-4 relative z-10">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+              <span className="font-bold text-xs">AW</span>
+            </div>
+            <div>
+              <p className="text-text font-semibold text-sm">Anywork</p>
+              <p className="text-text-muted text-xs">Connecting talent &amp; opportunity</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
