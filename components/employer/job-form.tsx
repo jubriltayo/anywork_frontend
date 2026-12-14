@@ -2,9 +2,16 @@
 
 import type React from "react";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { EmployerService } from "@/lib/services/employer";
 import type { Job, Category, JobLocation, JobFormData } from "@/lib/types/api";
-import { Save, Check } from "lucide-react";
+import { Save, Check, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 
 interface JobFormProps {
   job?: Job;
@@ -23,9 +30,7 @@ function getCategoryId(job?: Job): string {
   return (job.category as Category).category_id ?? "";
 }
 
-const inputClass = "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-white/25 transition-all";
-const selectClass = "w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-white/25 transition-all";
-const labelClass = "block text-white/40 text-xs font-semibold uppercase tracking-widest mb-2";
+const labelClass = "block text-text font-semibold text-sm mb-2";
 
 export function JobForm({ job, onSuccess }: JobFormProps) {
   const [formData, setFormData] = useState<JobFormData>({
@@ -53,8 +58,8 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
         ]);
         setCategories(cats);
         setLocations(locs);
-      } catch (err) {
-        console.error("Failed to load form data:", err);
+      } catch {
+        // Non-critical
       }
     })();
   }, []);
@@ -66,7 +71,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
         description: job.description ?? "",
         location_id: getLocationId(job),
         category_id: getCategoryId(job),
-        salary_range: job.salary_range ?? "",
+        salary_range: job?.salary_range ?? "",
         job_type: job.job_type ?? "full-time",
         expires_at: job.expires_at?.split("T")[0] ?? "",
       });
@@ -97,128 +102,165 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
     }
   };
 
+  const isEdit = Boolean(job);
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-
-      <div>
-        <label className={labelClass}>Job Title</label>
-        <input
-          type="text"
-          name="title"
-          value={formData.title}
-          onChange={handleChange}
-          placeholder="e.g. Senior React Developer"
-          required
-          className={inputClass}
-        />
-      </div>
-
-      <div>
-        <label className={labelClass}>Description</label>
-        <textarea
-          name="description"
-          value={formData.description}
-          onChange={handleChange}
-          placeholder="Describe the role, responsibilities, and requirements…"
-          required
-          rows={7}
-          className={`${inputClass} resize-none leading-relaxed`}
-        />
-      </div>
-
-      <div className="grid sm:grid-cols-2 gap-5">
+    <div className="max-w-2xl mx-auto">
+      <div className="flex items-center gap-4 mb-8">
+        <Link
+          href="/dashboard/employer/jobs"
+          className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </Link>
         <div>
-          <label className={labelClass}>Category</label>
-          <select
-            name="category_id"
-            value={formData.category_id}
-            onChange={handleChange}
-            required
-            className={selectClass}
-          >
-            <option value="">Select a category</option>
-            {categories.map((cat) => (
-              <option key={cat.category_id} value={cat.category_id}>{cat.name}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className={labelClass}>Location</label>
-          <select
-            name="location_id"
-            value={formData.location_id}
-            onChange={handleChange}
-            required
-            className={selectClass}
-          >
-            <option value="">Select a location</option>
-            {locations.map((loc) => (
-              <option key={loc.location_id} value={loc.location_id}>
-                {loc.city}, {loc.state}
-              </option>
-            ))}
-          </select>
+          <h1 className="font-display text-2xl font-bold text-text tracking-tight">
+            {isEdit ? "Edit job" : "Post a new job"}
+          </h1>
+          <p className="text-text-muted text-sm truncate max-w-xs">
+            {isEdit ? job?.title ?? "" : "Fill in the details to publish your listing"}
+          </p>
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-5">
+      <form onSubmit={handleSubmit} className="rounded-card border border-border bg-surface shadow-soft p-8 space-y-6">
         <div>
-          <label className={labelClass}>Salary Range</label>
+          <label className={labelClass}>Job title</label>
           <input
             type="text"
-            name="salary_range"
-            value={formData.salary_range}
+            name="title"
+            value={formData.title}
             onChange={handleChange}
-            placeholder="e.g. $80,000 – $120,000"
-            className={inputClass}
+            placeholder="e.g. Senior React Developer"
+            required
+            className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
           />
         </div>
 
         <div>
-          <label className={labelClass}>Job Type</label>
-          <select
-            name="job_type"
-            value={formData.job_type}
+          <label className={labelClass}>Description</label>
+          <Textarea
+            name="description"
+            value={formData.description}
             onChange={handleChange}
-            className={selectClass}
-          >
-            <option value="full-time">Full-time</option>
-            <option value="part-time">Part-time</option>
-            <option value="remote">Remote</option>
-          </select>
+            placeholder="Describe the role, responsibilities, and requirements…"
+            required
+            rows={7}
+            className="w-full resize-none leading-relaxed"
+          />
         </div>
-      </div>
 
-      <div>
-        <label className={labelClass}>Application Deadline</label>
-        <input
-          type="date"
-          name="expires_at"
-          value={formData.expires_at}
-          onChange={handleChange}
-          required
-          className={inputClass}
-        />
-      </div>
+        <div className="grid sm:grid-cols-2 gap-5">
+          <div>
+            <label className={labelClass}>Category</label>
+            <select
+              name="category_id"
+              value={formData.category_id}
+              onChange={handleChange}
+              required
+              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+            >
+              <option value="">Select a category</option>
+              {categories.map((cat) => (
+                <option key={cat.category_id} value={cat.category_id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-      {error && (
-        <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
-      )}
+          <div>
+            <label className={labelClass}>Location</label>
+            <select
+              name="location_id"
+              value={formData.location_id}
+              onChange={handleChange}
+              required
+              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+            >
+              <option value="">Select a location</option>
+              {locations.map((loc) => (
+                <option key={loc.location_id} value={loc.location_id}>
+                  {loc.city}, {loc.state}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="flex items-center gap-2 px-7 py-3.5 bg-[#e8ff47] text-[#0a0a0f] font-black text-sm rounded-xl hover:bg-[#d4eb3a] disabled:opacity-50 transition-all"
-      >
-        {loading ? (
-          <span className="w-4 h-4 rounded-full border-2 border-[#0a0a0f]/30 border-t-[#0a0a0f] animate-spin" />
-        ) : saved ? (
-          <><Check className="w-4 h-4" /> {job ? "Updated!" : "Posted!"}</>
-        ) : (
-          <><Save className="w-4 h-4" /> {job ? "Update Job" : "Post Job"}</>
+        <div className="grid sm:grid-cols-2 gap-5">
+          <div>
+            <label className={labelClass}>Salary range</label>
+            <input
+              type="text"
+              name="salary_range"
+              value={formData.salary_range}
+              onChange={handleChange}
+              placeholder="e.g. $80,000 – $120,000"
+              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className={labelClass}>Job type</label>
+            <select
+              name="job_type"
+              value={formData.job_type}
+              onChange={handleChange}
+              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+            >
+              <option value="full-time">Full-time</option>
+              <option value="part-time">Part-time</option>
+              <option value="remote">Remote</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className={labelClass}>Application deadline</label>
+          <input
+            type="date"
+            name="expires_at"
+            value={formData.expires_at}
+            onChange={handleChange}
+            required
+            className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+          />
+        </div>
+
+        {error && (
+          <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive text-sm">
+            {error}
+          </div>
         )}
-      </button>
-    </form>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="flex items-center gap-2 px-7 py-3.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-all"
+        >
+          {loading ? (
+            <span className="w-4 h-4 rounded-full border-2 border-primary-foreground border-t-primary-foreground/30 animate-spin" />
+          ) : saved ? (
+            <>
+              <Check className="w-4 h-4" /> {isEdit ? "Updated!" : "Posted!"}
+            </>
+          ) : (
+            <>
+              <Save className="w-4 h-4" /> {isEdit ? "Update job" : "Post job"}
+            </>
+          )}
+        </button>
+      </form>
+
+      {!isEdit && (
+        <p className="text-text-muted text-sm text-center mt-6">
+          Your job will be reviewed before going live. You can edit it anytime
+          from My Jobs.
+        </p>
+      )}
+    </div>
   );
 }
+
+export default JobForm;
