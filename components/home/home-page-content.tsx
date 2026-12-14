@@ -1,306 +1,296 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle } from "lucide-react";
+import {
+  ArrowRight,
+  MapPin,
+  Search,
+  Briefcase,
+  Building2,
+  CheckCircle,
+  Clock,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { JobCard } from "@/components/jobs/job-card";
+import { JobService } from "@/lib/services/job";
+import type { Job } from "@/lib/types/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/error-state";
+import { Logo } from "@/components/ui/logo";
 
 export function HomePageContent() {
+  const [categories, setCategories] = useState<{ category_id: string; name: string }[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [location, setLocation] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const [catsRes, jobsRes] = await Promise.all([
+          JobService.getCategories(),
+          JobService.getJobs(1, {}),
+        ]);
+        if (!mounted) return;
+        setCategories(catsRes);
+        setJobs(jobsRes.results.slice(0, 6));
+        setTotalCount(jobsRes.count);
+      } catch (err) {
+        if (!mounted) return;
+        setError(err instanceof Error ? err.message : "Failed to load homepage data");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, []);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (location) params.set("location", location);
+    const url = `/jobs?${params.toString()}`;
+    window.location.href = url;
+  };
+
+  if (loading) {
+    return (
+      <main className="bg-background min-h-screen">
+        <div className="max-w-7xl mx-auto px-6 py-12">
+          <div className="space-y-6">
+            <Skeleton className="h-8 w-1/3" />
+            <Skeleton className="h-48 w-full rounded-card border border-border" />
+            <Skeleton className="h-48 w-full rounded-card border border-border" />
+            <Skeleton className="h-48 w-full rounded-card border border-border" />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="bg-background min-h-screen">
+        <div className="max-w-7xl mx-auto px-6 py-24">
+          <ErrorState
+            title="Unable to load homepage"
+            description={error}
+            onRetry={() => window.location.reload()}
+          />
+        </div>
+      </main>
+    );
+  }
+
   return (
-    <main className="bg-[#0a0a0f] text-white overflow-x-hidden">
-
+    <main className="bg-background min-h-screen">
       {/* Hero */}
-      <section className="relative min-h-screen flex flex-col justify-center pt-24 pb-20 px-6">
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)`,
-            backgroundSize: "60px 60px",
-          }}
-        />
-        <div
-          className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full pointer-events-none"
-          style={{ background: "radial-gradient(ellipse, rgba(232,255,71,0.07) 0%, transparent 70%)" }}
-        />
-
-        <div className="relative max-w-7xl mx-auto w-full">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#e8ff47]/30 bg-[#e8ff47]/5 mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#e8ff47]" />
-            <span className="text-[#e8ff47] text-xs font-semibold tracking-widest uppercase">
-              Connecting talent with opportunity
-            </span>
-          </div>
-
-          <h1 className="text-5xl sm:text-7xl md:text-8xl font-black tracking-tighter leading-[0.9] mb-8 max-w-4xl">
-            The right job.<br />
-            <span className="text-white/25">The right person.</span>
-          </h1>
-
-          <p className="text-white/50 text-xl md:text-2xl font-light max-w-xl mb-12 leading-relaxed">
-            AnyWork makes it simple to find your next role or hire the person you have been looking for — without the noise.
-          </p>
-
-          <div className="flex flex-wrap gap-4">
-            <Link
-              href="/jobs"
-              className="group flex items-center gap-2 px-8 py-4 bg-[#e8ff47] text-[#0a0a0f] font-bold text-base rounded-xl hover:bg-[#d4eb3a] transition-all"
-            >
-              Browse Open Roles
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </Link>
-            <Link
-              href="/register"
-              className="flex items-center gap-2 px-8 py-4 border border-white/20 text-white font-medium text-base rounded-xl hover:bg-white/5 transition-all"
-            >
-              Post a Job — Free
-            </Link>
-          </div>
-
-          <div className="flex flex-wrap gap-3 mt-16">
-            {[
-              ["50K+", "Open Roles"],
-              ["100K+", "Job Seekers"],
-              ["5K+", "Companies Hiring"],
-              ["95%", "Fill Rate"],
-            ].map(([num, label]) => (
-              <div key={label} className="flex items-center gap-3 px-5 py-3 rounded-xl border border-white/10 bg-white/[0.03]">
-                <span className="text-white font-bold text-xl">{num}</span>
-                <span className="text-white/40 text-sm">{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Scrolling categories */}
-      <div className="border-y border-white/10 py-5 overflow-hidden bg-white/[0.02]">
-        <div className="flex gap-12 animate-marquee whitespace-nowrap">
-          {[...Array(3)].flatMap((_, i) =>
-            ["Engineering", "Product", "Design", "Marketing", "Data & Analytics", "Operations", "Finance", "Legal", "Sales", "Customer Success"]
-              .map((cat) => (
-                <span key={`${i}-${cat}`} className="text-white/30 text-sm font-medium tracking-widest uppercase">
-                  {cat}
-                </span>
-              ))
-          )}
-        </div>
-      </div>
-
-      {/* For Employers */}
-      <section className="py-32 px-6">
+      <section className="pt-16 pb-24 px-6">
         <div className="max-w-7xl mx-auto">
-          <div className="mb-20">
-            <p className="text-[#e8ff47] text-xs font-bold tracking-widest uppercase mb-4">For Employers</p>
-            <h2 className="text-4xl md:text-6xl font-black tracking-tighter leading-tight max-w-2xl">
-              Hire without the<br />
-              <span className="text-white/30">back and forth.</span>
-            </h2>
-            <p className="text-white/40 text-lg mt-6 max-w-xl leading-relaxed">
-              Post a role, review applications, and move candidates through your pipeline — all in one place.
-            </p>
-          </div>
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-semibold mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+              <span>Find work anywhere, hire talent anywhere</span>
+            </div>
 
-          <div className="grid md:grid-cols-3 gap-px bg-white/10 rounded-2xl overflow-hidden">
-            {[
-              {
-                step: "01",
-                title: "Post your role",
-                body: "Describe the position, set your requirements, and go live in minutes. Your listing reaches thousands of active candidates right away.",
-              },
-              {
-                step: "02",
-                title: "Review applicants",
-                body: "Applications arrive with resumes and cover letters attached. Accept, shortlist, or pass — all from one clean screen.",
-              },
-              {
-                step: "03",
-                title: "Make your hire",
-                body: "Candidates are kept informed at every step. A smooth, professional process that reflects well on your company.",
-              },
-            ].map(({ step, title, body }) => (
-              <div key={step} className="bg-[#0a0a0f] p-10 hover:bg-[#111118] transition-colors">
-                <span className="text-white/10 text-7xl font-black leading-none block mb-8">{step}</span>
-                <h3 className="text-white text-xl font-bold mb-3">{title}</h3>
-                <p className="text-white/40 leading-relaxed">{body}</p>
-              </div>
-            ))}
-          </div>
+            <h1 className="font-display text-5xl md:text-7xl font-bold text-text tracking-tight leading-[1.1] mb-6">
+              Your next opportunity starts here
+            </h1>
 
-          <div className="mt-8">
-            <Link
-              href="/register"
-              className="group inline-flex items-center gap-2 px-7 py-4 bg-[#e8ff47] text-[#0a0a0f] font-bold text-sm rounded-xl hover:bg-[#d4eb3a] transition-all"
-            >
-              Start Hiring Today
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* For Job Seekers */}
-      <section className="py-32 px-6 bg-white/[0.02] border-y border-white/10">
-        <div className="max-w-7xl mx-auto grid md:grid-cols-2 gap-20 items-center">
-          <div>
-            <p className="text-[#e8ff47] text-xs font-bold tracking-widest uppercase mb-4">For Job Seekers</p>
-            <h2 className="text-4xl md:text-5xl font-black tracking-tighter mb-6">
-              Your next role<br />
-              <span className="text-white/30">is closer than you think.</span>
-            </h2>
-            <p className="text-white/40 text-lg leading-relaxed mb-10">
-              Search thousands of open roles, apply in seconds, and track every application from your personal dashboard. You will always know where you stand.
+            <p className="text-text-muted text-lg md:text-xl leading-relaxed mb-10 max-w-xl">
+              Anywork connects job seekers and employers across Africa and
+              beyond. Search roles, apply with your resume, and track every
+              application in one place.
             </p>
 
-            <div className="space-y-4">
-              {[
-                "Search by job type, location, and salary range",
-                "Upload your resume once, use it everywhere",
-                "Get notified the moment your application status changes",
-                "Track all your applications in one place",
-              ].map((point) => (
-                <div key={point} className="flex items-start gap-3">
-                  <div className="mt-0.5 w-5 h-5 rounded-full bg-[#e8ff47]/10 flex items-center justify-center shrink-0">
-                    <CheckCircle className="w-3 h-3 text-[#e8ff47]" />
-                  </div>
-                  <p className="text-white/60 text-sm leading-relaxed">{point}</p>
-                </div>
-              ))}
-            </div>
+            {/* Combined search bar */}
+            <form onSubmit={handleSearch} className="flex flex-col lg:flex-row gap-4 max-w-xl">
+              <div className="relative flex-1 min-w-[260px]">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Input
+                  placeholder="Job title, skill, or keyword"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-11"
+                />
+              </div>
+              <div className="relative flex-1 min-w-[220px]">
+                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Input
+                  placeholder="City, state, or remote"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="pl-11"
+                />
+              </div>
+              <Button type="submit" className="min-w-[150px]">
+                Search jobs <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </form>
 
-            <Link
-              href="/jobs"
-              className="group inline-flex items-center gap-2 mt-10 px-7 py-4 border border-white/20 text-white font-medium text-sm rounded-xl hover:bg-white/5 transition-all"
-            >
-              Browse All Jobs
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
-          </div>
-
-          {/* App preview mockup */}
-          <div className="rounded-2xl border border-white/10 bg-[#111118] overflow-hidden">
-            <div className="border-b border-white/10 px-5 py-4 flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-white/10" />
-              <div className="w-3 h-3 rounded-full bg-white/10" />
-              <div className="w-3 h-3 rounded-full bg-white/10" />
-              <span className="ml-4 text-white/30 text-xs">My Applications</span>
-            </div>
-            <div className="p-5 space-y-3">
-              {[
-                { title: "Product Designer", company: "Acme Corp", status: "accepted", time: "2h ago" },
-                { title: "UX Researcher", company: "Buildco", status: "reviewed", time: "1d ago" },
-                { title: "Brand Strategist", company: "Nexus", status: "pending", time: "3d ago" },
-                { title: "Motion Designer", company: "Stackd", status: "pending", time: "5d ago" },
-              ].map(({ title, company, status, time }) => (
-                <div key={title} className="flex items-center justify-between rounded-xl bg-white/5 px-4 py-3.5">
-                  <div>
-                    <p className="text-white text-sm font-semibold">{title}</p>
-                    <p className="text-white/30 text-xs">{company} · {time}</p>
-                  </div>
-                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                    status === "accepted" ? "bg-[#e8ff47]/15 text-[#e8ff47]" :
-                    status === "reviewed" ? "bg-blue-500/15 text-blue-400"   :
-                                           "bg-white/10 text-white/40"
-                  }`}>
-                    {status === "accepted" ? "Accepted" : status === "reviewed" ? "In Review" : "Pending"}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="text-text text-xs mt-4">
+              {totalCount?.toLocaleString()} open roles{" "}
+              <span className="text-text-muted font-normal">across all categories</span>
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Why AnyWork */}
-      <section className="py-32 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-20">
-            <p className="text-[#e8ff47] text-xs font-bold tracking-widest uppercase mb-4">Why AnyWork</p>
-            <h2 className="text-4xl md:text-6xl font-black tracking-tighter">
-              Built for both sides<br />
-              <span className="text-white/30">of the table.</span>
-            </h2>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                icon: "🎯",
-                title: "Made for your role",
-                desc: "Employers and candidates each get their own tailored dashboard. No clutter, no confusion.",
-              },
-              {
-                icon: "📬",
-                title: "Always in the loop",
-                desc: "Both sides get notified the moment anything changes. No more chasing updates.",
-              },
-              {
-                icon: "📁",
-                title: "Easy resume management",
-                desc: "Upload your CV once and apply to any role. We make sure your application always arrives cleanly.",
-              },
-              {
-                icon: "📊",
-                title: "See what is working",
-                desc: "Employers can track how their listings are performing and which roles are getting the most attention.",
-              },
-            ].map(({ icon, title, desc }) => (
-              <div
-                key={title}
-                className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 hover:border-white/20 hover:bg-white/[0.05] transition-all"
+      {/* Categories grid */}
+      {categories.length > 0 && (
+        <section className="pb-20 px-6 border-b border-border/50">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="font-display text-2xl font-bold text-text">Browse by category</h2>
+              <Link
+                href="/jobs"
+                className="text-sm font-medium text-primary hover:text-primary/90 transition-colors"
               >
-                <span className="text-3xl block mb-5">{icon}</span>
-                <h3 className="text-white font-bold text-lg mb-2">{title}</h3>
-                <p className="text-white/40 text-sm leading-relaxed">{desc}</p>
+                View all categories <ArrowRight className="w-3 h-3 ml-1" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              {categories.slice(0, 12).map((cat) => (
+                <Link
+                  key={cat.category_id}
+                  href={`/jobs?category=${cat.category_id}`}
+                  className="flex flex-col items-center gap-2 p-4 rounded-card border border-border bg-surface hover:shadow-soft hover:border-primary/50 transition-all group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                    <Briefcase className="w-5 h-5" />
+                  </div>
+                  <span className="text-text text-sm font-medium text-center line-clamp-1">
+                    {cat.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Latest jobs */}
+      {jobs.length > 0 && (
+        <section className="pb-24 px-6">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="font-display text-2xl font-bold text-text">Latest jobs</h2>
+              <Link
+                href="/jobs"
+                className="text-sm font-medium text-primary hover:text-primary/90 transition-colors"
+              >
+                View all jobs <ArrowRight className="w-3 h-3 ml-1" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {jobs.map((job) => (
+                <JobCard key={job.job_id} job={job} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* How it works */}
+      <section className="pb-24 px-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid md:grid-cols-2 gap-16 items-start">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-text mb-6">
+                For job seekers
+              </h2>
+              <div className="space-y-5">
+                {[
+                  {
+                    title: "Search & apply",
+                    body: "Find roles by keyword, location, and job type. Apply in seconds with your uploaded resume.",
+                  },
+                  {
+                    title: "Track applications",
+                    body: "See the status of every application — pending, reviewed, accepted, or rejected — from your dashboard.",
+                  },
+                  {
+                    title: "Get notified",
+                    body: "Receive updates the moment an employer changes your application status.",
+                  },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <div className="mt-0.5 w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                      <CheckCircle className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-text font-semibold text-sm">{item.title}</p>
+                      <p className="text-text-muted text-sm leading-relaxed mt-1">
+                        {item.body}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonial */}
-      <section className="py-24 px-6 border-t border-white/10">
-        <div className="max-w-3xl mx-auto text-center">
-          <p className="text-2xl md:text-3xl font-bold text-white leading-relaxed mb-8">
-            &ldquo;We filled three roles in two weeks. The process was clean, candidates were kept informed, and the whole experience felt professional on both ends.&rdquo;
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#e8ff47]/20 flex items-center justify-center">
-              <span className="text-[#e8ff47] font-bold text-sm">SA</span>
             </div>
-            <div className="text-left">
-              <p className="text-white text-sm font-semibold">Sarah A.</p>
-              <p className="text-white/30 text-xs">Head of People, Acme Corp</p>
+            <div>
+              <h2 className="font-display text-2xl font-bold text-text mb-6">
+                For employers
+              </h2>
+              <div className="space-y-5">
+                {[
+                  {
+                    title: "Post a job",
+                    body: "Publish a listing in minutes — title, category, location, salary, and deadline.",
+                  },
+                  {
+                    title: "Review applicants",
+                    body: "Applications arrive with resumes and cover letters. Move candidates through your pipeline with status updates.",
+                  },
+                  {
+                    title: "Track performance",
+                    body: "View views, applications, and conversion rate per job from your analytics dashboard.",
+                  },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <div className="mt-0.5 w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                      <Building2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-text font-semibold text-sm">{item.title}</p>
+                      <p className="text-text-muted text-sm leading-relaxed mt-1">
+                        {item.body}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* CTA */}
-      <section className="py-40 px-6 relative overflow-hidden border-t border-white/10">
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{ background: "radial-gradient(ellipse at center, rgba(232,255,71,0.05) 0%, transparent 70%)" }}
-        />
-        <div className="relative max-w-2xl mx-auto text-center">
-          <h2 className="text-5xl md:text-7xl font-black tracking-tighter mb-6">
-            Ready to get started?
-          </h2>
-          <p className="text-white/40 text-xl mb-10">
-            Whether you are hiring or looking — AnyWork has you covered.
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <Link
-              href="/register"
-              className="group inline-flex items-center gap-3 px-10 py-5 bg-[#e8ff47] text-[#0a0a0f] font-black text-lg rounded-xl hover:bg-[#d4eb3a] transition-all"
-            >
-              Create Free Account
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Link>
-            <Link
-              href="/jobs"
-              className="inline-flex items-center gap-3 px-10 py-5 border border-white/20 text-white font-medium text-lg rounded-xl hover:bg-white/5 transition-all"
-            >
-              Browse Jobs
-            </Link>
+          <div className="mt-16 pt-12 border-t border-border/50 text-center">
+            <h2 className="font-display text-3xl font-bold text-text mb-4">
+              Ready to get started?
+            </h2>
+            <p className="text-text-muted text-lg mb-8 max-w-2xl mx-auto">
+              Join thousands of job seekers and employers using Anywork to find
+              work and hire talent — anywhere.
+            </p>
+            <div className="flex flex-wrap justify-center gap-4">
+              <Button size="lg" className="px-10 py-4">
+                Find a role <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+              <Button variant="outline" size="lg" asChild>
+                <Link href="/register" className="px-10 py-4">
+                  Post a job
+                </Link>
+              </Button>
+            </div>
           </div>
         </div>
       </section>
