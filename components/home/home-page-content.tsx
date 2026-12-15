@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -25,20 +25,25 @@ export function HomePageContent() {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
+      const withTimeout = <T,>(p: Promise<T>, ms = 8000) =>
+        Promise.race<T>([
+          p,
+          new Promise<T>((_, reject) =>
+            setTimeout(() => reject(new Error("Request timed out")), ms)
+          ),
+        ]);
       try {
         const [catsRes, jobsRes] = await Promise.all([
-          JobService.getCategories(),
-          JobService.getJobs(1, {}),
+          withTimeout(JobService.getCategories()).catch(() => []),
+          withTimeout(JobService.getJobs(1, {})).catch(() => ({ count: 0, next: null, previous: null, results: [] as Job[] })),
         ]);
         if (!mounted) return;
-        setCategories(catsRes);
-        setJobs(jobsRes.results.slice(0, 6));
-        setTotalCount(jobsRes.count);
+        setCategories(catsRes as Array<{ category_id: string; name: string; description?: string | null }>);
+        setJobs((jobsRes as { results: Job[] }).results.slice(0, 6));
+        setTotalCount((jobsRes as { count: number }).count);
       } catch (err) {
         if (!mounted) return;
-        setError(
-          err instanceof Error ? err.message : "Failed to load homepage data"
-        );
+        setError(err instanceof Error ? err.message : "Failed to load homepage data");
       } finally {
         if (mounted) setLoading(false);
       }
@@ -91,18 +96,20 @@ export function HomePageContent() {
         <div className="max-w-[1280px] mx-auto px-16 lg:px-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-32 items-center">
             <div className="lg:col-span-7 flex flex-col items-start gap-32">
-              <div className="inline-flex items-center gap-4 px-16 py-2 rounded-full bg-surface dark:bg-dark-surface-subtle border border-border dark:border-border shadow-soft">
-                <span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true"></span>
-                <span className="font-label text-label-md text-text muted tabular-nums">
-                  142 verified roles open across Africa & remote
-                </span>
-              </div>
+              {totalCount > 0 && (
+                <div className="inline-flex items-center gap-4 px-16 py-2 rounded-full bg-surface dark:bg-dark-surface-subtle border border-border dark:border-border shadow-soft">
+                  <span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true"></span>
+                  <span className="font-label text-label-md text-text-muted tabular-nums">
+                    {totalCount.toLocaleString()} open role{totalCount === 1 ? "" : "s"} right now
+                  </span>
+                </div>
+              )}
 
               <h1 className="font-display text-display-lg-mobile md:text-display-lg text-text text-balance">
                 Work <span className="text-primary dark:text-primary">without borders.</span><br className="hidden sm:inline" /> Hire without noise.
               </h1>
               <p className="font-body text-body-lg text-text-muted max-w-xl">
-                Direct opportunities with vetted engineering, product, and operations teams in Lagos, Nairobi, London, and global remote hubs.
+                Find real opportunities and connect with hiring teams — clearly, directly, and without the noise.
               </p>
 
               {/* Combined Search Bar */}
@@ -133,79 +140,21 @@ export function HomePageContent() {
                 </div>
               </form>
 
-              {/* Quick Filter Pills + Hiring Teams */}
-              <div className="flex flex-col gap-4 w-full">
+              {/* Popular categories as quick filters, bound to real data */}
+              {categories.length > 0 && (
                 <div className="flex flex-wrap items-center gap-4">
-                  <span className="font-label text-label-md text-text-muted mr-2">
-                    Popular:
-                  </span>
-                  <a href="/jobs" className="inline-flex items-center px-16 py-2 rounded-full bg-surface dark:bg-dark-surface-subtle border border-border dark:border-border text-text hover:border-primary hover:text-primary font-label text-label-md transition-colors duration-150 ease-out">
-                    Remote
-                  </a>
-                  <a href="/jobs" className="inline-flex items-center px-16 py-2 rounded-full bg-surface dark:bg-dark-surface-subtle border border-border dark:border-border text-text hover:border-primary hover:text-primary font-label text-label-md transition-colors duration-150 ease-out">
-                    Lagos
-                  </a>
-                  <a href="/jobs" className="inline-flex items-center px-16 py-2 rounded-full bg-surface dark:bg-dark-surface-subtle border border-border dark:border-border text-text hover:border-primary hover:text-primary font-label text-label-md transition-colors duration-150 ease-out">
-                    Engineering
-                  </a>
-                  <a href="/jobs" className="inline-flex items-center px-16 py-2 rounded-full bg-surface dark:bg-dark-surface-subtle border border-border dark:border-border text-text hover:border-primary hover:text-primary font-label text-label-md transition-colors duration-150 ease-out">
-                    Product Design
-                  </a>
+                  <span className="font-label text-label-md text-text-muted mr-2">Popular:</span>
+                  {categories.slice(0, 4).map((cat) => (
+                    <Link
+                      key={cat.category_id}
+                      href={`/jobs?category=${cat.category_id}`}
+                      className="inline-flex items-center px-16 py-2 rounded-full bg-surface dark:bg-dark-surface-subtle border border-border dark:border-border text-text hover:border-primary hover:text-primary font-label text-label-md transition-colors duration-150 ease-out"
+                    >
+                      {cat.name}
+                    </Link>
+                  ))}
                 </div>
-                <p className="font-label text-label-sm text-text-muted pt-2">
-                  Teams hiring this week:{" "}
-                  <span className="text-text font-medium">
-                    Paystack · Moniepoint · Flutterwave · Kuda · Andela
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            {/* Right: Editorial Visual + Layered Floating Product Cards */}
-            <div className="lg:col-span-5 relative pb-32 lg:pb-0">
-              <div className="relative rounded-card overflow-hidden border border-border shadow-lg">
-                <img
-                  src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&q=80"
-                  alt="Software engineer and product designer collaborating"
-                  className="w-full h-[340px] lg:h-[420px] object-cover"
-                  loading="lazy"
-                />
-              </div>
-
-              {/* Top-Right Live Pulse Pill */}
-              <div className="hidden sm:inline-flex items-center gap-4 absolute -top-3 -right-3 bg-primary text-primary-foreground rounded-full px-16 py-2 shadow-lg">
-                <Icon name="bolt" className="text-accent text-[18px]" />
-                <span className="font-label text-label-md tabular-nums">
-                  24 new roles today
-                </span>
-              </div>
-
-              {/* Bottom-Left Floating Spotlight Card */}
-              <Link
-                href="/jobs/job-1"
-                className="mt-16 lg:mt-0 lg:absolute lg:-bottom-6 lg:-left-6 bg-surface dark:bg-dark-surface border border-border dark:border-border rounded-card p-32 shadow-lg flex items-center gap-4 max-w-sm hover:border-primary dark:hover:border-primary transition-colors duration-150 ease-out"
-              >
-                <div className="w-11 h-11 rounded bg-primary text-primary-foreground flex items-center justify-center font-headline text-title-md shrink-0">
-                  P
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-2 px-8 py-0.5 rounded-full bg-accent text-accent-foreground font-label text-label-md">
-                      Featured
-                    </span>
-                    <span className="font-label text-label-sm text-text-muted tabular-nums">
-                      4h ago
-                    </span>
-                  </div>
-                  <p className="font-title text-title-md text-text truncate mt-0.5">
-                    Senior Frontend Engineer
-                  </p>
-                  <p className="font-mono text-mono-sm text-text-muted tabular-nums">
-                    Paystack · $4,000 – $5,500 / mo
-                  </p>
-                </div>
-                <Icon name="arrow_forward" className="text-primary text-[20px] shrink-0" />
-              </Link>
+              )}
             </div>
           </div>
         </div>
@@ -305,3 +254,5 @@ export function HomePageContent() {
 }
 
 export default HomePageContent;
+
+

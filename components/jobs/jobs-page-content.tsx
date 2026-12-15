@@ -5,6 +5,7 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { useJobs } from "@/lib/hooks/use-jobs";
+import { JobService } from "@/lib/services/job";
 import { JobCard } from "@/components/jobs/job-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -74,12 +75,12 @@ export function JobsPageContent() {
     const load = async () => {
       try {
         const [cats, locs] = await Promise.all([
-          fetch("/api/categories/").then((r) => r.json()),
-          fetch("/api/locations/").then((r) => r.json()),
+          JobService.getCategories(),
+          JobService.getLocations(),
         ]);
         if (!mounted) return;
-        setCategories(cats.results ?? cats);
-        setLocations(locs.results ?? locs);
+        setCategories(cats);
+        setLocations(locs);
       } catch {
         // Filter options non-critical
       }

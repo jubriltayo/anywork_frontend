@@ -46,7 +46,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className="scroll-smooth">
-      <body className={`${plusJakartaSans.variable} ${dmSans.variable} ${jetBrainsMono.variable} antialiased`}>
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
+        />
+      </head>
+      <body className={`${plusJakartaSans.variable} ${dmSans.variable} ${jetBrainsMono.variable} antialiased font-body`}>
         <ThemeProvider>
           <AuthProvider>
             <NotificationProvider>{children}</NotificationProvider>

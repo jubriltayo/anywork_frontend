@@ -15,16 +15,20 @@ export function Icon({
   size,
   className,
   weight = "400",
+  style,
   ...props
 }: IconProps) {
+  const fontSize = size ? (typeof size === "number" ? `${size}px` : size) : undefined;
   return (
     <span
-      className={cn(
-        "material-symbols-outlined",
-        `font-[${weight}]`,
-        size ? `text-[${typeof size === "number" ? size + "px" : size}]` : "",
-        className
-      )}
+      className={cn("material-symbols-outlined leading-none shrink-0", className)}
+      style={{
+        fontVariationSettings: `'FILL' 0, 'wght' ${weight}, 'GRAD' 0, 'opsz' 24`,
+        fontSize,
+        lineHeight: 1,
+        ...style,
+      }}
+      aria-hidden="true"
       {...props}
     >
       {name}
