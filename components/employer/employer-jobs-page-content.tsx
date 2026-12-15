@@ -7,18 +7,7 @@ import { EmployerService } from "@/lib/services/employer";
 import { formatJobType, getRelativeTime } from "@/lib/utils/job";
 import type { Job } from "@/lib/types/api";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Plus,
-  Briefcase,
-  MapPin,
-  BanknoteIcon,
-  Clock,
-  Trash2,
-  Edit,
-  ArrowRight,
-  Calendar,
-} from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -71,11 +60,11 @@ export function EmployerJobsPageContent() {
 
   if (loading) {
     return (
-      <main className="bg-background min-h-screen pt-24 pb-20 px-6">
+      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
         <div className="max-w-4xl mx-auto">
-          <div className="flex flex-col items-center justify-center py-20">
+          <div className="flex flex-col items-center justify-center py-48">
             <div className="w-8 h-8 rounded-full border-2 border-border border-t-primary animate-spin" />
-            <p className="text-text-muted text-sm mt-3">Loading jobs…</p>
+            <p className="font-body text-body-sm text-text-muted mt-4">Loading jobs…</p>
           </div>
         </div>
       </main>
@@ -84,7 +73,7 @@ export function EmployerJobsPageContent() {
 
   if (error) {
     return (
-      <main className="bg-background min-h-screen pt-24 pb-20 px-6">
+      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
         <div className="max-w-4xl mx-auto">
           <EmptyState title="Unable to load jobs" description={error} />
         </div>
@@ -93,7 +82,7 @@ export function EmployerJobsPageContent() {
   }
 
   return (
-    <main className="bg-background min-h-screen pt-24 pb-20 px-6">
+    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
       <ConfirmDialog
         open={Boolean(confirmDeleteId)}
         onOpenChange={(open) => {
@@ -108,20 +97,19 @@ export function EmployerJobsPageContent() {
       />
 
       <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 mb-10">
+        <div className="flex items-center justify-between gap-16 mb-48">
           <div className="flex items-center gap-4">
             <Link
               href="/dashboard"
-              className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors"
+              className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors duration-150 ease-out"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <Icon name="arrow_back" size="18px" />
             </Link>
             <div>
               <h1 className="font-display text-2xl font-bold text-text tracking-tight">
                 My jobs
               </h1>
-              <p className="text-text-muted text-sm">
+              <p className="font-body text-body-sm text-text-muted">
                 {jobs.length} {jobs.length === 1 ? "posting" : "postings"}
               </p>
             </div>
@@ -129,15 +117,15 @@ export function EmployerJobsPageContent() {
 
           <Link
             href="/dashboard/employer/jobs/new"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-all"
+            className="inline-flex items-center gap-2 px-24 py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors duration-150 ease-out"
           >
-            <Plus className="w-4 h-4" />
+            <Icon name="add" size="20px" />
             Post new job
           </Link>
         </div>
 
         {jobs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
+          <div className="flex flex-col items-center justify-center py-80 text-center">
             <EmptyState
               title="No jobs posted yet"
               description="Post your first job to start attracting candidates"
@@ -145,7 +133,7 @@ export function EmployerJobsPageContent() {
             />
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-16">
             {jobs.map((job) => (
               <JobRow
                 key={job.job_id}
@@ -157,9 +145,9 @@ export function EmployerJobsPageContent() {
                 handleDelete={handleDelete}
               />
             ))}
-          </div>)
-        }
-        </div>
+          </div>
+        )}
+      </div>
     </main>
   );
 }
@@ -180,39 +168,39 @@ function JobRow({
   handleDelete: (jobId: string) => void;
 }) {
   return (
-    <div className="rounded-card border border-border bg-surface shadow-soft p-6 hover:shadow-card transition-all group">
+    <div className="rounded-card border border-border bg-surface shadow-soft p-32 hover:shadow-card transition-all duration-150 ease-out group">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
-            <Badge variant={isClosed ? "destructive" : "default"} className="text-[11px]">
+          <div className="flex items-center gap-2 mb-8">
+            <Badge variant={isClosed ? "destructive" : "default"} className="text-[10px]">
               {isClosed ? "Closed" : "Active"}
             </Badge>
-            <span className="text-text-muted text-xs">
+            <span className="font-body text-body-xs text-text-muted">
               {formatJobType(job.job_type)}
             </span>
           </div>
 
-          <h3 className="text-text font-bold text-lg mb-3 truncate group-hover:text-primary transition-colors">
+          <h3 className="font-text font-bold text-lg mb-8 truncate group-hover:text-primary transition-colors duration-150 ease-out">
             {job.title}
           </h3>
 
-          <div className="flex flex-wrap gap-4 text-xs text-text-muted">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="w-3 h-3" />
+          <div className="flex flex-wrap gap-16 text-xs text-text-muted">
+            <span className="flex items-center gap-2">
+              <Icon name="location_on" size="16px" />
               {job.location.city}, {job.location.state}
             </span>
-            <span className="flex items-center gap-1.5">
-              <Briefcase className="w-3 h-3" />
+            <span className="flex items-center gap-2">
+              <Icon name="work" size="16px" />
               {job.category.name}
             </span>
             {job.salary_range && (
-              <span className="flex items-center gap-1.5">
-                <BanknoteIcon className="w-3 h-3" />
+              <span className="flex items-center gap-2">
+                <Icon name="attach_money" size="16px" />
                 {job.salary_range}
               </span>
             )}
-            <span className="flex items-center gap-1.5">
-              <Clock className="w-3 h-3" />
+            <span className="flex items-center gap-2">
+              <Icon name="schedule" size="16px" />
               Posted {getRelativeTime(job.posted_at)}
             </span>
             {job.expires_at && (
@@ -226,31 +214,33 @@ function JobRow({
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href={`/dashboard/employer/jobs/${job.job_id}`}
-            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors"
+            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors duration-150 ease-out"
           >
-            <Edit className="w-4 h-4" />
+            <Icon name="edit" size="20px" />
           </Link>
 
           <button
             onClick={() => onDelete(job.job_id)}
             disabled={deletingId === job.job_id}
-            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-destructive/5 hover:text-destructive transition-colors"
+            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-destructive/5 hover:text-destructive transition-colors duration-150 ease-out"
           >
             {deletingId === job.job_id ? (
               <span className="w-3 h-3 border-2 border-destructive border-t-destructive rounded-full animate-spin" />
             ) : (
-              <Trash2 className="w-4 h-4" />
+              <Icon name="delete" size="20px" />
             )}
           </button>
 
           <Link
             href={`/jobs/${job.job_id}`}
-            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors"
+            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors duration-150 ease-out"
           >
-            <ArrowRight className="w-4 h-4" />
+            <Icon name="open_in_new" size="20px" />
           </Link>
         </div>
       </div>
     </div>
   );
 }
+
+export default EmployerJobsPageContent;

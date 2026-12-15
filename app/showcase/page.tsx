@@ -46,7 +46,7 @@ export default function ShowcasePage() {
             <Button>Primary</Button>
             <Button variant="outline">Outline</Button>
             <Button variant="ghost">Ghost</Button>
-            <Button variant="destructive">Danger</Button>
+            <Button variant="danger">Danger</Button>
             <Button disabled>Disabled</Button>
             <Button asChild>
               <Link href="/jobs">As Link</Link>

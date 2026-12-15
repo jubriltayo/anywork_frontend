@@ -1,13 +1,7 @@
 import Link from "next/link";
-import { formatRelativeTime } from "@/lib/utils";
+import { formatRelativeTime, formatDate } from "@/lib/utils";
 import type { Job } from "@/lib/types/api";
-import {
-  MapPin,
-  BanknoteIcon,
-  Clock,
-  ArrowRight,
-  Building2,
-} from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { getCachedEmployer } from "@/lib/cache";
@@ -19,14 +13,6 @@ const JOB_TYPE_LABELS: Record<string, string> = {
   remote: "Remote",
   contract: "Contract",
   freelance: "Freelance",
-};
-
-const JOB_TYPE_VARIANTS: Record<string, string> = {
-  "full-time": "default",
-  "part-time": "outline",
-  remote: "outline",
-  contract: "outline",
-  freelance: "outline",
 };
 
 interface JobCardProps {
@@ -54,84 +40,53 @@ export function JobCard({ job, showCompany = true }: JobCardProps) {
 
   const location = `${job.location.city}, ${job.location.state}`;
   const jobTypeLabel = JOB_TYPE_LABELS[job.job_type] ?? job.job_type;
-  const jobTypeVariant = JOB_TYPE_VARIANTS[job.job_type] ?? "default";
   const posted = formatRelativeTime(job.posted_at);
 
   return (
     <Link
       href={`/jobs/${job.job_id}`}
-      className="block rounded-card border border-border bg-surface shadow-soft hover:shadow-card transition-all group"
+      className="group h-full bg-surface dark:bg-dark-surface border border-border dark:border-border hover:border-primary dark:hover:border-primary rounded-card p-32 shadow-sm hover:shadow-card flex flex-col justify-between gap-32 transition-all duration-150 ease-out"
     >
-      <div className="p-5">
-        {/* Top: badges */}
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <Badge variant={jobTypeVariant as any} className="text-[11px]">
+      <div className="flex flex-col gap-32">
+        <header className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-16 min-w-0">
+            <div className="w-11 h-11 rounded bg-primary-subtle dark:bg-dark-primary-subtle text-primary-foreground dark:text-dark-on-primary-subtle flex items-center justify-center font-headline text-title-md shrink-0">
+              {employer?.company_name?.[0] ?? job.title[0]}
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-title text-title-md text-text group-hover:text-primary dark:group-hover:text-primary transition-colors duration-150 ease-out">
+                {job.title}
+              </h3>
+              <p className="font-body text-body-md text-text-muted">
+                {employer?.company_name ?? "Employer"} · {location}
+              </p>
+            </div>
+          </div>
+          <Icon name="arrow_outward" className="text-text-muted group-hover:text-primary text-[20px] shrink-0 transition-colors duration-150 ease-out" />
+        </header>
+        <div className="flex flex-wrap items-center gap-4">
+          <Badge variant="primary-subtle" className="text-[11px]">
             {jobTypeLabel}
           </Badge>
-          {isClosed && (
-            <Badge variant="outline" className="text-[11px] text-danger border-danger">
-              Closed
-            </Badge>
-          )}
           {closingSoon && (
-            <Badge variant="outline" className="text-[11px] text-warning border-warning">
+            <Badge variant="warning-subtle" className="text-[11px]">
               Closing soon
             </Badge>
           )}
-        </div>
-
-        {/* Company avatar + title */}
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <Avatar
-              name={employer?.company_name ?? job.title}
-              size={36}
-              className="shrink-0"
-            />
-            <div className="min-w-0">
-              <h3 className="text-text font-semibold text-base leading-tight line-clamp-2 group-hover:text-primary transition-colors">
-                {job.title}
-              </h3>
-              {employer ? (
-                <p className="text-text-muted text-sm truncate">
-                  {employer.company_name}
-                </p>
-              ) : (
-                <p className="text-text-muted text-sm truncate animate-pulse">
-                  Loading company…
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Meta row */}
-        <div className="flex flex-wrap gap-4 text-xs text-text-muted mb-3">
-          <span className="flex items-center gap-1.5">
-            <MapPin className="w-3 h-3" />
-            {location}
-          </span>
-          {job.salary_range && (
-            <span className="flex items-center gap-1.5">
-              <BanknoteIcon className="w-3 h-3" />
-              {job.salary_range}
-            </span>
+          {isClosed && (
+            <Badge variant="danger-subtle" className="text-[11px]">
+              Closed
+            </Badge>
           )}
-          <span className="flex items-center gap-1.5">
-            <Clock className="w-3 h-3" />
-            {posted}
-          </span>
         </div>
-
-        {/* Category chip + description preview */}
-        <div className="flex items-center justify-between">
-          <span className="text-text text-xs font-medium">
-            {job.category.name}
-          </span>
-          <div className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-text-muted group-hover:border-primary/50 transition-colors">
-            <ArrowRight className="w-3.5 h-3.5" />
-          </div>
-        </div>
+      </div>
+      <div className="flex items-center justify-between pt-2 border-t border-border dark:border-border">
+        <span className="font-mono text-mono-sm text-text tabular-nums">
+          {job.salary_range ?? "Competitive"}
+        </span>
+        <span className="font-label text-label-sm text-text-muted tabular-nums">
+          {posted}
+        </span>
       </div>
     </Link>
   );

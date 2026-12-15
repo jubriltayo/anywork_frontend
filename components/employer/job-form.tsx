@@ -5,13 +5,12 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { EmployerService } from "@/lib/services/employer";
 import type { Job, Category, JobLocation, JobFormData } from "@/lib/types/api";
-import { Save, Check, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 
 interface JobFormProps {
   job?: Job;
@@ -30,7 +29,7 @@ function getCategoryId(job?: Job): string {
   return (job.category as Category).category_id ?? "";
 }
 
-const labelClass = "block text-text font-semibold text-sm mb-2";
+const labelClass = "font-text font-sm text-text block mb-2";
 
 export function JobForm({ job, onSuccess }: JobFormProps) {
   const [formData, setFormData] = useState<JobFormData>({
@@ -106,24 +105,24 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="flex items-center gap-4 mb-8">
+      <div className="flex items-center gap-4 mb-48">
         <Link
           href="/dashboard/employer/jobs"
-          className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors"
+          className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors duration-150 ease-out"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <Icon name="arrow_back" size="18px" />
         </Link>
         <div>
           <h1 className="font-display text-2xl font-bold text-text tracking-tight">
             {isEdit ? "Edit job" : "Post a new job"}
           </h1>
-          <p className="text-text-muted text-sm truncate max-w-xs">
+          <p className="font-body text-body-sm text-text-muted truncate max-w-xs">
             {isEdit ? job?.title ?? "" : "Fill in the details to publish your listing"}
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-card border border-border bg-surface shadow-soft p-8 space-y-6">
+      <form onSubmit={handleSubmit} className="rounded-card border border-border bg-surface shadow-soft p-32 space-y-32">
         <div>
           <label className={labelClass}>Job title</label>
           <input
@@ -133,7 +132,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
             onChange={handleChange}
             placeholder="e.g. Senior React Developer"
             required
-            className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+            className="w-full rounded-card border border-border bg-surface px-4 py-2 text-body-sm shadow-xs focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out"
           />
         </div>
 
@@ -150,7 +149,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
           />
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-5">
+        <div className="grid sm:grid-cols-2 gap-32">
           <div>
             <label className={labelClass}>Category</label>
             <select
@@ -158,7 +157,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
               value={formData.category_id}
               onChange={handleChange}
               required
-              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+              className="w-full rounded-card border border-border bg-surface px-4 py-2 text-body-sm shadow-xs focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out"
             >
               <option value="">Select a category</option>
               {categories.map((cat) => (
@@ -176,7 +175,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
               value={formData.location_id}
               onChange={handleChange}
               required
-              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+              className="w-full rounded-card border border-border bg-surface px-4 py-2 text-body-sm shadow-xs focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out"
             >
               <option value="">Select a location</option>
               {locations.map((loc) => (
@@ -188,7 +187,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-5">
+        <div className="grid sm:grid-cols-2 gap-32">
           <div>
             <label className={labelClass}>Salary range</label>
             <input
@@ -197,7 +196,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
               value={formData.salary_range}
               onChange={handleChange}
               placeholder="e.g. $80,000 – $120,000"
-              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+              className="w-full rounded-card border border-border bg-surface px-4 py-2 text-body-sm shadow-xs focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out"
             />
           </div>
 
@@ -207,7 +206,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
               name="job_type"
               value={formData.job_type}
               onChange={handleChange}
-              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+              className="w-full rounded-card border border-border bg-surface px-4 py-2 text-body-sm shadow-xs focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out"
             >
               <option value="full-time">Full-time</option>
               <option value="part-time">Part-time</option>
@@ -224,12 +223,12 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
             value={formData.expires_at}
             onChange={handleChange}
             required
-            className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm shadow-xs focus-visible:border-primary focus-visible:ring-ring/50 focus-visible:ring-[3px] transition-colors"
+            className="w-full rounded-card border border-border bg-surface px-4 py-2 text-body-sm shadow-xs focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out"
           />
         </div>
 
         {error && (
-          <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive text-sm">
+          <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-danger text-sm">
             {error}
           </div>
         )}
@@ -237,24 +236,24 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
         <button
           type="submit"
           disabled={loading}
-          className="flex items-center gap-2 px-7 py-3.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-all"
+          className="flex items-center gap-2 px-24 py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors duration-150 ease-out"
         >
           {loading ? (
             <span className="w-4 h-4 rounded-full border-2 border-primary-foreground border-t-primary-foreground/30 animate-spin" />
           ) : saved ? (
             <>
-              <Check className="w-4 h-4" /> {isEdit ? "Updated!" : "Posted!"}
+              <Icon name="check" size="20px" /> {isEdit ? "Updated!" : "Posted!"}
             </>
           ) : (
             <>
-              <Save className="w-4 h-4" /> {isEdit ? "Update job" : "Post job"}
+              <Icon name="save" size="20px" /> {isEdit ? "Update job" : "Post job"}
             </>
           )}
         </button>
       </form>
 
       {!isEdit && (
-        <p className="text-text-muted text-sm text-center mt-6">
+        <p className="font-body text-body-sm text-text-muted text-center mt-16">
           Your job will be reviewed before going live. You can edit it anytime
           from My Jobs.
         </p>

@@ -2,17 +2,19 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-function Textarea({
-  className,
-  ...props
-}: React.ComponentProps<"textarea">) {
+interface TextareaProps extends React.ComponentProps<"textarea"> {
+  error?: boolean;
+}
+
+function Textarea({ className, error, ...props }: TextareaProps) {
   return (
     <textarea
       data-slot="textarea"
       className={cn(
-        "flex w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground transition-[color,box-shadow] outline-none file:text-foreground file:placeholder:text-muted-foreground file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
-        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+        "min-h-[44px] w-full rounded border border-border bg-surface px-4 py-2 text-body-md text-text placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out resize-none",
+        error
+          ? "border-danger focus:border-danger focus:ring-danger/20"
+          : "",
         className
       )}
       {...props}

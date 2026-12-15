@@ -3,17 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import Link from "next/link";
-import {
-  Search,
-  SlidersHorizontal,
-  X,
-  ChevronLeft,
-  ChevronRight,
-  MapPin,
-  Briefcase,
-  Clock,
-  BanknoteIcon,
-} from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { useJobs } from "@/lib/hooks/use-jobs";
 import { JobCard } from "@/components/jobs/job-card";
 import { Button } from "@/components/ui/button";
@@ -25,14 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
-import { Logo } from "@/components/ui/logo";
 import type { JobSearchFilters } from "@/lib/types/api";
-
-const JOB_TYPE_OPTIONS = [
-  { value: "full-time", label: "Full-time" },
-  { value: "part-time", label: "Part-time" },
-  { value: "remote", label: "Remote" },
-];
 
 export function JobsPageContent() {
   const router = useRouter();
@@ -53,7 +36,6 @@ export function JobsPageContent() {
     clearFilters,
     nextPage,
     previousPage,
-    pagination,
   } = useJobs(1, {
     search: searchParams.get("search") || undefined,
     job_type: searchParams.get("job_type") || undefined,
@@ -87,7 +69,6 @@ export function JobsPageContent() {
 
   const paramsRef = useRef(searchParams);
 
-  // Load filter options
   useEffect(() => {
     let mounted = true;
     const load = async () => {
@@ -100,7 +81,7 @@ export function JobsPageContent() {
         setCategories(cats.results ?? cats);
         setLocations(locs.results ?? locs);
       } catch {
-        // Filter options are non-critical
+        // Filter options non-critical
       }
     };
     load();
@@ -144,14 +125,7 @@ export function JobsPageContent() {
       category: categoryFilter || undefined,
     });
     setFiltersOpen(false);
-  }, [
-    searchQuery,
-    jobTypeFilter,
-    locationFilter,
-    categoryFilter,
-    updateFilters,
-    syncUrl,
-  ]);
+  }, [searchQuery, jobTypeFilter, locationFilter, categoryFilter, updateFilters, syncUrl]);
 
   const removeFilter = useCallback((key: string) => {
     const next: JobSearchFilters = { ...filters };
@@ -173,13 +147,19 @@ export function JobsPageContent() {
     syncUrl({});
   }, [clearFilters, syncUrl]);
 
+  const jobTypeOptions = [
+    { value: "full-time", label: "Full-time" },
+    { value: "part-time", label: "Part-time" },
+    { value: "remote", label: "Remote" },
+  ];
+
   if (loading) {
     return (
-      <main className="bg-background min-h-screen pt-24 pb-20 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="space-y-6">
-            <Skeleton className="h-8 w-1/3" />
-            <Skeleton className="h-12 w-1/2" />
+      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
+        <div className="max-w-[1280px] mx-auto">
+          <div className="space-y-8">
+            <Skeleton className="h-5 w-1/3" />
+            <Skeleton className="h-10 w-1/2" />
             {[...Array(6)].map((_, i) => (
               <Skeleton key={i} className="h-80 w-full rounded-card border border-border" />
             ))}
@@ -191,14 +171,12 @@ export function JobsPageContent() {
 
   if (error) {
     return (
-      <main className="bg-background min-h-screen pt-24 pb-20 px-6">
-        <div className="max-w-7xl mx-auto">
+      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
+        <div className="max-w-[1280px] mx-auto">
           <ErrorState
             title="Unable to load jobs"
             description={error}
-            onRetry={() => {
-              window.location.reload();
-            }}
+            onRetry={() => window.location.reload()}
           />
         </div>
       </main>
@@ -206,30 +184,30 @@ export function JobsPageContent() {
   }
 
   return (
-    <main className="bg-background min-h-screen pt-24 pb-20 px-6">
-      <div className="max-w-7xl mx-auto">
+    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
+      <div className="max-w-[1280px] mx-auto">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-32 mb-48">
           <div>
-            <p className="text-primary font-semibold text-xs uppercase tracking-wider mb-2">
+            <p className="font-label text-label-lg text-primary uppercase tracking-wider mb-2">
               Open roles
             </p>
             <h1 className="font-display text-3xl font-bold text-text tracking-tight">
               Find your next opportunity
             </h1>
-            <p className="text-text-muted text-sm mt-2">
+            <p className="font-body text-body-md text-text-muted mt-2">
               {totalCount.toLocaleString()} {totalCount === 1 ? "job" : "jobs"} available
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3 md:flex-nowrap md:gap-4">
+          <div className="flex flex-wrap gap-16 lg:flex-nowrap lg:gap-24">
             <div className="relative flex-1 min-w-[240px]">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+              <Icon name="search" className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
               <Input
                 placeholder="Search by title, skill, or keyword…"
                 value={searchQuery}
                 onChange={handleSearchChange}
-                className="pl-11"
+                className="pl-12"
               />
             </div>
 
@@ -237,18 +215,18 @@ export function JobsPageContent() {
               onClick={() => setFiltersOpen(true)}
               className="flex items-center gap-2"
             >
-              <SlidersHorizontal className="w-4 h-4" />
+              <Icon name="tune" size="20px" />
               Filters
               {hasActiveFilters && (
-                <Badge variant="destructive" className="h-5 w-5 px-1 text-[10px]">
+                <Badge variant="danger-subtle" className="h-5 w-5 px-2 text-[10px]">
                   !
                 </Badge>
               )}
             </Button>
 
             {hasActiveFilters && (
-              <Button variant="outline" onClick={handleClearAll} size="sm">
-                <X className="w-4 h-4 mr-2" /> Clear all
+              <Button variant="outline" onClick={handleClearAll} size="md">
+                <Icon name="close" size="20px" className="mr-2" /> Clear all
               </Button>
             )}
           </div>
@@ -256,9 +234,9 @@ export function JobsPageContent() {
 
         {/* Active filter chips */}
         {hasActiveFilters && (
-          <div className="flex flex-wrap gap-2 mb-8">
+          <div className="flex flex-wrap gap-4 mb-48">
             {filters.search && (
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
+              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
                 {filters.search}
                 <button
                   onClick={() => removeFilter("search")}
@@ -269,8 +247,8 @@ export function JobsPageContent() {
               </span>
             )}
             {filters.job_type && (
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
-                {JOB_TYPE_OPTIONS.find((t) => t.value === filters.job_type)?.label}
+              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
+                {jobTypeOptions.find((t) => t.value === filters.job_type)?.label}
                 <button
                   onClick={() => removeFilter("job_type")}
                   className="ml-1 text-primary hover:underline"
@@ -280,7 +258,7 @@ export function JobsPageContent() {
               </span>
             )}
             {filters.location && (
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
+              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
                 {filters.location}
                 <button
                   onClick={() => removeFilter("location")}
@@ -291,7 +269,7 @@ export function JobsPageContent() {
               </span>
             )}
             {filters.category && (
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
+              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
                 {categories.find((c) => c.category_id === filters.category)?.name ||
                   filters.category}
                 <button
@@ -304,7 +282,7 @@ export function JobsPageContent() {
             )}
             <button
               onClick={handleClearAll}
-              className="px-3 py-1.5 rounded-full border border-border text-text-muted hover:bg-muted transition-colors text-xs"
+              className="px-16 py-3.5 rounded-full border border-border text-text-muted hover:bg-surface-subtle transition-colors duration-150 ease-out text-xs"
             >
               Clear all
             </button>
@@ -312,9 +290,9 @@ export function JobsPageContent() {
         )}
 
         {/* Results */}
-        <div className="grid lg:grid-cols-[260px_1fr] gap-10">
+        <div className="grid lg:grid-cols-[280px_1fr] gap-48">
           {/* Filter sidebar (desktop) */}
-          <aside className="hidden lg:block flex-col gap-6">
+          <aside className="hidden lg:block flex-col gap-48">
             <FilterPanel
               categories={categories}
               locations={locations}
@@ -328,9 +306,9 @@ export function JobsPageContent() {
           </aside>
 
           {/* Listings */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-16">
             <div className="flex items-center justify-between">
-              <p className="text-text-muted text-sm">
+              <p className="font-body text-body-md text-text-muted">
                 Showing {jobs.length} of {totalCount.toLocaleString()} jobs
               </p>
               <div className="flex items-center gap-2 text-text-muted text-sm">
@@ -345,7 +323,7 @@ export function JobsPageContent() {
                 action={{ label: "Clear filters", href: "/jobs" }}
               />
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-16">
                 {jobs.map((job) => (
                   <JobCard key={job.job_id} job={job} showCompany />
                 ))}
@@ -353,7 +331,7 @@ export function JobsPageContent() {
             )}
 
             {(hasNext || hasPrevious) && (
-              <div className="mt-8 flex items-center justify-center gap-4 pt-6 border-t border-border/50">
+              <div className="mt-32 flex items-center justify-center gap-16 pt-16 border-t border-border/50">
                 <Pagination
                   page={page}
                   pageCount={Math.max(1, Math.ceil(totalCount / 10))}
@@ -411,30 +389,34 @@ function FilterPanel({
   onApply?: () => void;
   mobile?: boolean;
 }) {
+  const jobTypeOptions = [
+    { value: "full-time", label: "Full-time" },
+    { value: "part-time", label: "Part-time" },
+    { value: "remote", label: "Remote" },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <p className="text-text font-semibold text-sm uppercase tracking-wider mb-1">
+    <div className="space-y-32">
+      <div className="space-y-8">
+        <p className="font-label text-label-md text-text uppercase tracking-wider mb-2">
           Job type
         </p>
-        <div className="flex gap-2">
-          <Select
-            value={jobTypeFilter}
-            onChange={(e) => onJobTypeChange(e.target.value)}
-            className="w-full"
-          >
-            <option value="">All types</option>
-            {JOB_TYPE_OPTIONS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <Select
+          value={jobTypeFilter}
+          onChange={(e) => onJobTypeChange(e.target.value)}
+          className="w-full"
+        >
+          <option value="">All types</option>
+          {jobTypeOptions.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </Select>
       </div>
 
-      <div className="space-y-3">
-        <p className="text-text font-semibold text-sm uppercase tracking-wider mb-1">
+      <div className="space-y-8">
+        <p className="font-label text-label-md text-text uppercase tracking-wider mb-2">
           Category
         </p>
         <Select value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} className="w-full">
@@ -447,8 +429,8 @@ function FilterPanel({
         </Select>
       </div>
 
-      <div className="space-y-3">
-        <p className="text-text font-semibold text-sm uppercase tracking-wider mb-1">
+      <div className="space-y-8">
+        <p className="font-label text-label-md text-text uppercase tracking-wider mb-2">
           Location
         </p>
         <Select value={locationFilter} onChange={(e) => onLocationChange(e.target.value)} className="w-full">
@@ -462,7 +444,7 @@ function FilterPanel({
       </div>
 
       {mobile && onApply && (
-        <div className="pt-6 border-t border-border/50 flex gap-3">
+        <div className="pt-32 border-t border-border/50 flex gap-16">
           <div className="flex-1">
             <Button variant="outline" onClick={() => {}} className="w-full">
               Cancel

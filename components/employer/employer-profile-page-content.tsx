@@ -7,13 +7,13 @@ import { useRouter } from "next/navigation";
 import { EmployerService } from "@/lib/services/employer";
 import type { Employer } from "@/lib/types/api";
 import Link from "next/link";
-import { ArrowLeft, Save, Check, Building2, ExternalLink } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar } from "@/components/ui/avatar";
 
-const labelClass = "block text-text font-semibold text-sm mb-2";
+const labelClass = "font-text font-sm text-text block mb-2";
 
 export function EmployerProfilePageContent() {
   const { requireAuth, user } = useAuth();
@@ -66,11 +66,11 @@ export function EmployerProfilePageContent() {
 
   if (loading || !profile) {
     return (
-      <main className="bg-background min-h-screen pt-24 pb-20 px-6">
+      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
         <div className="max-w-2xl mx-auto">
-          <div className="flex flex-col items-center justify-center py-20">
+          <div className="flex flex-col items-center justify-center py-48">
             <div className="w-8 h-8 rounded-full border-2 border-border border-t-primary animate-spin" />
-            <p className="text-text-muted text-sm mt-3">Loading profile…</p>
+            <p className="font-body text-body-sm text-text-muted mt-4">Loading profile…</p>
           </div>
         </div>
       </main>
@@ -78,35 +78,35 @@ export function EmployerProfilePageContent() {
   }
 
   return (
-    <main className="bg-background min-h-screen pt-24 pb-20 px-6">
+    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
       <div className="max-w-2xl mx-auto">
-        <div className="flex items-center gap-4 mb-8">
+        <div className="flex items-center gap-4 mb-48">
           <Link
             href="/dashboard"
-            className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors"
+            className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors duration-150 ease-out"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <Icon name="arrow_back" size="18px" />
           </Link>
           <div>
             <h1 className="font-display text-2xl font-bold text-text tracking-tight">
               Company profile
             </h1>
-            <p className="text-text-muted text-sm">
+            <p className="font-body text-body-sm text-text-muted">
               Update your company information
             </p>
           </div>
         </div>
 
-        <div className="rounded-card border border-border bg-surface shadow-soft p-8">
-          <div className="flex items-center gap-4 mb-8 pb-8 border-b border-border/50">
+        <div className="rounded-card border border-border bg-surface shadow-soft p-32">
+          <div className="flex items-center gap-4 mb-32 pb-24 border-b border-border/50">
             <Avatar name={profile.company_name} size={44} />
             <div>
-              <p className="text-text font-bold text-sm">{profile.company_name}</p>
-              <p className="text-text-muted text-xs">Employer account</p>
+              <p className="font-text font-bold text-sm">{profile.company_name}</p>
+              <p className="font-body text-body-xs text-text-muted">Employer account</p>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-32">
             <div>
               <label className={labelClass}>Company name</label>
               <Input
@@ -142,7 +142,7 @@ export function EmployerProfilePageContent() {
             </div>
 
             {error && (
-              <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive text-sm">
+              <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-danger text-sm">
                 {error}
               </div>
             )}
@@ -150,17 +150,17 @@ export function EmployerProfilePageContent() {
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 px-7 py-3.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-all"
+              className="flex items-center gap-2 px-24 py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors duration-150 ease-out"
             >
               {saving ? (
                 <span className="w-4 h-4 rounded-full border-2 border-primary-foreground border-t-primary-foreground/30 animate-spin" />
               ) : saved ? (
                 <>
-                  <Check className="w-4 h-4" /> Saved!
+                  <Icon name="check" size="20px" /> Saved!
                 </>
               ) : (
                 <>
-                  <Save className="w-4 h-4" /> Save changes
+                  <Icon name="save" size="20px" /> Save changes
                 </>
               )}
             </button>

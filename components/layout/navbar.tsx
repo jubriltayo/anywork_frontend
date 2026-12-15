@@ -2,29 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useNotifications } from "@/lib/contexts/notification-context";
-import {
-  Bell,
-  Menu,
-  X,
-  LogOut,
-  LayoutDashboard,
-  Briefcase,
-  Users,
-  Sun,
-  Moon,
-  User as UserIcon,
-  Building2,
-  ChevronDown,
-} from "lucide-react";
-import { Logo } from "@/components/ui/logo";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
-
-interface NavbarProps {}
 
 export function Navbar() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -32,8 +16,8 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   const handleScroll = useCallback(() => {
     setScrolled(window.scrollY > 10);
@@ -50,18 +34,17 @@ export function Navbar() {
       : pathname === path;
 
   const role = user?.role;
-
   const isSeeker = role === "job_seeker";
   const isEmployer = role === "employer";
 
   return (
     <>
-      <nav
+      <header
         className={cn(
-          "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
+          "sticky top-0 z-40 w-full transition-all duration-300 border-b border-border",
           scrolled
-            ? "shadow-soft border-b border-border"
-            : "border-b border-border/50"
+            ? "shadow-soft border-border/50"
+            : "border-border/50"
         )}
         style={{
           backgroundColor:
@@ -69,105 +52,107 @@ export function Navbar() {
           backdropFilter: scrolled ? "blur(20px)" : "blur(10px)",
         }}
       >
-        <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-[1280px] mx-auto px-16 lg:px-24 h-16 flex items-center justify-between gap-24">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <Logo variant="mark" size={30} />
-            <span className="font-display font-bold text-text tracking-tight">
+          <Link href="/" className="flex items-center gap-4 group">
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 32 32"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+              className="text-primary dark:text-primary shrink-0"
+            >
+              <path
+                d="M7 26L16 6L25 26"
+                stroke="currentColor"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              ></path>
+              <line
+                x1="10.5"
+                y1="19"
+                x2="21.5"
+                y2="19"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              ></line>
+              <circle cx="10.5" cy="19" r="2.6" className="fill-accent"></circle>
+              <circle cx="21.5" cy="19" r="2.6" fill="currentColor"></circle>
+            </svg>
+            <span className="font-display text-title-lg text-text tracking-tight">
               Anywork
             </span>
           </Link>
 
           {/* Desktop nav */}
-          <div className="hidden md:flex items-center gap-8">
+          <nav
+            aria-label="Primary"
+            className="hidden md:flex items-center gap-24"
+          >
             <Link
               href="/jobs"
               className={cn(
-                "flex items-center gap-2 px-5 py-2 rounded-card text-sm font-medium transition-colors",
+                "font-label text-label-lg transition-colors duration-150 ease-out",
                 isActive("/jobs")
-                  ? "bg-primary-subtle text-primary border border-primary/20"
-                  : "text-text-muted hover:text-primary hover:bg-primary/5"
+                  ? "text-primary"
+                  : "text-text-muted hover:text-text"
               )}
             >
-              <Briefcase className="w-4 h-4" />
-              Find Jobs
+              Find jobs
             </Link>
-
-            {isAuthenticated && isEmployer && (
-              <Link
-                href="/dashboard/employer/jobs"
-                className={cn(
-                  "flex items-center gap-2 px-5 py-2 rounded-card text-sm font-medium transition-colors",
-                  isActive("/dashboard/employer/jobs")
-                    ? "bg-primary-subtle text-primary border border-primary/20"
-                    : "text-text-muted hover:text-primary hover:bg-primary/5"
-                )}
-              >
-                <Building2 className="w-4 h-4" />
-                My Jobs
-              </Link>
-            )}
-
-            {isAuthenticated && isSeeker && (
-              <Link
-                href="/dashboard"
-                className={cn(
-                  "flex items-center gap-2 px-5 py-2 rounded-card text-sm font-medium transition-colors",
-                  isActive("/dashboard")
-                    ? "bg-primary-subtle text-primary border border-primary/20"
-                    : "text-text-muted hover:text-primary hover:bg-primary/5"
-                )}
-              >
-                <LayoutDashboard className="w-4 h-4" />
-                Dashboard
-              </Link>
-            )}
-          </div>
+            <Link
+              href="#companies"
+              className="font-label text-label-lg text-text-muted hover:text-text transition-colors duration-150 ease-out"
+            >
+              Companies
+            </Link>
+          </nav>
 
           {/* Right actions */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="flex items-center gap-4">
             {isAuthenticated ? (
               <>
                 <div className="relative">
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="flex items-center gap-2 px-4 py-2 rounded-card border border-border text-text hover:bg-muted transition-colors"
+                    className="inline-flex items-center justify-center w-[44px] h-[44px] rounded border border-border text-text hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-150 ease-out"
                     aria-label="Open user menu"
                     aria-expanded={userMenuOpen}
                   >
                     <Avatar name={user?.email} size={28} />
-                    <span className="hidden sm:inline text-text font-medium">
-                      {user?.email?.split("@")[0]}
-                    </span>
-                    <ChevronDown className="w-3 h-3 text-text-muted" />
+                    <Icon name="arrow_drop_down" className="text-text-muted" />
                   </button>
                   {userMenuOpen && (
                     <div
-                      className="absolute right-0 mt-2 w-48 rounded-card border border-border bg-surface shadow-modal py-2 z-50"
+                      className="absolute right-0 mt-2 w-[192px] rounded-card border border-border bg-surface shadow-modal py-2 z-50"
                       onMouseLeave={() => setUserMenuOpen(false)}
                     >
                       <Link
                         href="/profile"
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-primary/5 hover:text-primary transition-colors"
+                        className="flex items-center gap-3 px-6 py-3 text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors duration-150 ease-out block"
                         onClick={() => setUserMenuOpen(false)}
                       >
-                        <UserIcon className="w-4 h-4" />
+                        <Icon name="person" size="16px" />
                         Profile
                       </Link>
                       <Link
                         href="/settings"
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-primary/5 hover:text-primary transition-colors"
+                        className="flex items-center gap-3 px-6 py-3 text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors duration-150 ease-out block"
                         onClick={() => setUserMenuOpen(false)}
                       >
-                        <Sun className="w-4 h-4" />
+                        <Icon name="settings" size="16px" />
                         Settings
                       </Link>
                       <div className="border-t border-border pt-2" />
                       <button
                         onClick={logout}
-                        className="flex w-full items-center gap-3 px-4 py-2.5 text-sm font-medium text-danger hover:bg-danger/5 transition-colors"
+                        className="flex w-full items-center gap-3 px-6 py-3 text-sm font-medium text-danger hover:bg-danger/5 transition-colors duration-150 ease-out"
                       >
-                        <LogOut className="w-4 h-4" />
+                        <Icon name="logout" size="16px" />
                         Sign out
                       </button>
                     </div>
@@ -178,11 +163,11 @@ export function Navbar() {
               <>
                 <Link
                   href="/login"
-                  className="text-sm font-medium text-text-muted hover:text-primary transition-colors"
+                  className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-16 py-2 rounded text-text hover:bg-surface-subtle font-label text-label-lg transition-colors duration-150 ease-out"
                 >
                   Sign in
                 </Link>
-                <Button asChild size="sm">
+                <Button asChild size="md" className="hidden sm:inline-flex">
                   <Link href="/register">Get started</Link>
                 </Button>
               </>
@@ -191,11 +176,15 @@ export function Navbar() {
 
           {/* Mobile toggle */}
           <button
-            className="md:hidden p-2 rounded-card text-text-muted hover:text-text hover:bg-muted transition-colors"
+            className="md:hidden p-2 rounded text-text-muted hover:text-text hover:bg-surface-subtle transition-colors duration-150 ease-out"
             onClick={() => setOpen(!open)}
             aria-label="Open menu"
           >
-            {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {open ? (
+              <Icon name="close" size="20px" />
+            ) : (
+              <Icon name="menu" size="20px" />
+            )}
           </button>
         </div>
 
@@ -204,40 +193,40 @@ export function Navbar() {
           <div className="space-y-4">
             <Link
               href="/jobs"
-              className="flex items-center gap-3 px-4 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors"
+              className="flex items-center gap-3 px-6 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors duration-150 ease-out block"
               onClick={() => setOpen(false)}
             >
-              <Briefcase className="w-4 h-4" />
-              Find Jobs
+              <Icon name="work" size="18px" />
+              Find jobs
             </Link>
             {isAuthenticated && isSeeker && (
               <Link
                 href="/dashboard"
-                className="flex items-center gap-3 px-4 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors"
+                className="flex items-center gap-3 px-6 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors duration-150 ease-out block"
                 onClick={() => setOpen(false)}
               >
-                <LayoutDashboard className="w-4 h-4" />
+                <Icon name="dashboard" size="18px" />
                 Dashboard
               </Link>
             )}
             {isAuthenticated && isEmployer && (
               <Link
                 href="/dashboard/employer/jobs"
-                className="flex items-center gap-3 px-4 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors"
+                className="flex items-center gap-3 px-6 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors duration-150 ease-out block"
                 onClick={() => setOpen(false)}
               >
-                <Building2 className="w-4 h-4" />
-                My Jobs
+                <Icon name="work" size="18px" />
+                My jobs
               </Link>
             )}
             {isAuthenticated && (
               <>
                 <Link
                   href="/notifications"
-                  className="flex items-center gap-3 px-4 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors"
+                  className="flex items-center gap-3 px-6 py-3 rounded-card text-sm font-medium text-text hover:bg-primary/5 hover:text-primary transition-colors duration-150 ease-out block"
                   onClick={() => setOpen(false)}
                 >
-                  <Bell className="w-4 h-4" />
+                  <Icon name="notifications" size="18px" />
                   Notifications
                   {unreadCount > 0 && (
                     <span className="ml-auto w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] flex items-center justify-center">
@@ -248,9 +237,9 @@ export function Navbar() {
                 <div className="border-t border-border pt-4" />
                 <button
                   onClick={() => { logout(); setOpen(false); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 rounded-card text-sm font-medium text-danger hover:bg-danger/5 transition-colors"
+                  className="flex w-full items-center gap-3 px-6 py-3 rounded-card text-sm font-medium text-danger hover:bg-danger/5 transition-colors duration-150 ease-out"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <Icon name="logout" size="18px" />
                   Sign out
                 </button>
               </>
@@ -259,7 +248,7 @@ export function Navbar() {
               <div className="pt-4 flex flex-col gap-3">
                 <Link
                   href="/login"
-                  className="flex items-center gap-3 px-4 py-3 rounded-card border border-border text-sm font-medium text-text text-center hover:bg-muted transition-colors"
+                  className="flex items-center gap-3 px-6 py-3 rounded-card border border-border text-sm font-medium text-text hover:bg-surface-subtle transition-colors duration-150 ease-out block"
                   onClick={() => setOpen(false)}
                 >
                   Sign in
@@ -271,7 +260,7 @@ export function Navbar() {
             )}
           </div>
         </Drawer>
-      </nav>
+      </header>
     </>
   );
 }
@@ -287,6 +276,7 @@ function Avatar({ name, size = 28 }: { name?: string; size?: number }) {
       .join("")
       .toUpperCase() || "?";
   }
+
   return (
     <span
       className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/60"

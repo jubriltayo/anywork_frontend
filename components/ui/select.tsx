@@ -4,17 +4,19 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-function Select({
-  className,
-  ...props
-}: React.ComponentProps<"select">) {
+interface SelectProps extends React.ComponentProps<"select"> {
+  error?: boolean;
+}
+
+function Select({ className, error, ...props }: SelectProps) {
   return (
     <select
       data-slot="select"
       className={cn(
-        "flex h-9 w-full min-w-0 items-center justify-between rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
-        "bg-transparent text-text disabled:cursor-not-allowed disabled:opacity-50",
-        "appearance-none",
+        "min-h-[44px] w-full rounded border border-border bg-surface px-4 py-2 text-body-md text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out appearance-none",
+        error
+          ? "border-danger focus:border-danger focus:ring-danger/20"
+          : "",
         className
       )}
       {...props}
