@@ -1,3 +1,5 @@
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { JobDetailPageContent } from "@/components/jobs/job-detail-page-content";
 
 interface JobDetailPageProps {
@@ -8,5 +10,11 @@ interface JobDetailPageProps {
 
 export default async function JobDetailPage({ params }: JobDetailPageProps) {
   const { id } = await params;
-  return <JobDetailPageContent jobId={id} />;
+  return (
+    <>
+      <Navbar />
+      <JobDetailPageContent jobId={id} />
+      <Footer />
+    </>
+  );
 }

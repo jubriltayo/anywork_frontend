@@ -5,32 +5,32 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-full border px-3 py-0.5 text-xs font-medium whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 transition-colors duration-150 ease-out",
+  "inline-flex items-center justify-center gap-4 rounded-full border px-8 py-4 font-label text-label-md leading-4 whitespace-nowrap shrink-0 [&>svg]:size-3 transition-colors duration-150 ease-out",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground border border-transparent hover:bg-primary/90",
+          "bg-primary text-primary-foreground border-transparent",
         secondary:
-          "bg-surface border border-border text-text hover:bg-surface-subtle",
+          "bg-surface border-border text-text",
         outline:
-          "border border-border text-text hover:bg-surface-subtle",
+          "bg-transparent border-border text-text",
         destructive:
-          "bg-danger text-danger-foreground border border-transparent hover:bg-danger/90",
+          "bg-danger text-danger-foreground border-transparent",
         accent:
-          "bg-accent text-accent-foreground border border-transparent hover:bg-accent/90",
+          "bg-accent text-on-accent border-transparent",
         subtle:
-          "bg-surface-subtle border border-border text-text-muted hover:bg-surface/50",
+          "bg-surface-subtle border-transparent text-text-muted",
         "primary-subtle":
-          "bg-primary-subtle text-primary-foreground border border-transparent",
+          "bg-primary-subtle text-on-primary-subtle border-transparent",
         "success-subtle":
-          "bg-success-subtle text-success-foreground border border-transparent",
+          "bg-success-subtle text-on-success-subtle border-transparent",
         "warning-subtle":
-          "bg-warning-subtle text-warning-foreground border border-transparent",
+          "bg-warning-subtle text-on-warning-subtle border-transparent",
         "danger-subtle":
-          "bg-danger-subtle text-danger-foreground border border-transparent",
+          "bg-danger-subtle text-on-danger-subtle border-transparent",
         "info-subtle":
-          "bg-info-subtle text-info-foreground border border-transparent",
+          "bg-info-subtle text-on-info-subtle border-transparent",
       },
     },
     defaultVariants: {

@@ -11,7 +11,7 @@ function Textarea({ className, error, ...props }: TextareaProps) {
     <textarea
       data-slot="textarea"
       className={cn(
-        "min-h-[44px] w-full rounded border border-border bg-surface px-4 py-2 text-body-md text-text placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out resize-none",
+        "min-h-[96px] w-full rounded-control border border-border bg-surface px-16 py-8 text-body-md text-text placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-150 ease-out resize-y disabled:cursor-not-allowed disabled:opacity-50",
         error
           ? "border-danger focus:border-danger focus:ring-danger/20"
           : "",

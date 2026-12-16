@@ -1,5 +1,42 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: [
+        "display-lg",
+        "display-lg-mobile",
+        "headline-lg",
+        "headline-lg-mobile",
+        "headline-md",
+        "headline-sm",
+        "title-lg",
+        "title-md",
+        "body-lg",
+        "body-md",
+        "body-sm",
+        "body-xs",
+        "label-lg",
+        "label-md",
+        "label-sm",
+        "mono-sm",
+      ],
+      radius: ["sm", "md", "lg", "xl", "full", "card", "control", "pill"],
+      shadow: ["soft", "card", "modal", "sm", "md", "lg"],
+      font: [
+        "sans",
+        "display",
+        "headline",
+        "title",
+        "body",
+        "label",
+        "label-sm",
+        "mono",
+      ],
+    },
+  },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

@@ -1,11 +1,13 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { formatRelativeTime, formatDate } from "@/lib/utils";
 import type { Job } from "@/lib/types/api";
 import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
 import { getCachedEmployer } from "@/lib/cache";
-import { useState, useEffect } from "react";
+import { cn } from "@/lib/utils";
 
 const JOB_TYPE_LABELS: Record<string, string> = {
   "full-time": "Full-time",
@@ -18,12 +20,11 @@ const JOB_TYPE_LABELS: Record<string, string> = {
 interface JobCardProps {
   job: Job;
   showCompany?: boolean;
+  variant?: "grid" | "list";
 }
 
-export function JobCard({ job, showCompany = true }: JobCardProps) {
-  const [employer, setEmployer] = useState<{
-    company_name: string;
-  } | null>(null);
+export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardProps) {
+  const [employer, setEmployer] = useState<{ company_name: string } | null>(null);
 
   useEffect(() => {
     if (showCompany && job.employer) {
@@ -33,61 +34,168 @@ export function JobCard({ job, showCompany = true }: JobCardProps) {
     }
   }, [job.employer, showCompany]);
 
-  const isClosed = !job.is_active || new Date(job.expires_at) < new Date();
+  const isClosed =
+    !job.is_active || (job.expires_at && new Date(job.expires_at) < new Date());
   const closingSoon =
-    job.is_active &&
+    !isClosed &&
+    job.expires_at &&
     new Date(job.expires_at) < new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-  const location = `${job.location.city}, ${job.location.state}`;
+  const location = [job.location?.city, job.location?.state]
+    .filter(Boolean)
+    .join(", ");
   const jobTypeLabel = JOB_TYPE_LABELS[job.job_type] ?? job.job_type;
   const posted = formatRelativeTime(job.posted_at);
+  const initial =
+    employer?.company_name?.[0] ??
+    job.category?.name?.[0] ??
+    job.title?.[0] ??
+    "?";
+  const meta = showCompany
+    ? [employer?.company_name, location].filter(Boolean).join(" · ")
+    : location;
+
+  const isList = variant === "list";
+
+  const cardClassName = cn(
+    "group h-full bg-surface border border-border p-24 shadow-sm transition-colors duration-150 ease-out",
+    isList ? "rounded-card" : "rounded-lg",
+    isClosed
+      ? "opacity-90"
+      : "hover:border-primary hover:shadow-md"
+  );
+
+  const header = (
+    <div className="flex items-start justify-between gap-16 min-w-0">
+      <div className="flex items-start gap-16 min-w-0">
+        <div
+          className={cn(
+            "rounded-control bg-primary-subtle text-on-primary-subtle flex items-center justify-center font-headline shrink-0",
+            isList
+              ? "h-[48px] w-[48px] text-title-lg"
+              : "h-[44px] w-[44px] text-title-md"
+          )}
+          aria-hidden="true"
+        >
+          {initial.toUpperCase()}
+        </div>
+        <div className="min-w-0">
+          <h3
+            className={cn(
+              "font-title text-title-md text-text transition-colors duration-150 ease-out",
+              !isClosed && "group-hover:text-primary"
+            )}
+          >
+            {job.title}
+          </h3>
+          {meta && (
+            <p className="font-body text-body-md text-text-muted mt-2">
+              {meta}
+            </p>
+          )}
+        </div>
+      </div>
+      {!isClosed && (
+        <Icon
+          name="arrow_outward"
+          size={20}
+          className="text-text-muted group-hover:text-primary shrink-0 transition-colors duration-150 ease-out"
+        />
+      )}
+    </div>
+  );
+
+  const badges = (
+    <div className="flex flex-wrap items-center gap-8">
+      <Badge
+        variant={
+          job.job_type === "remote"
+            ? "info-subtle"
+            : job.job_type === "part-time"
+              ? "subtle"
+              : "primary-subtle"
+        }
+      >
+        {jobTypeLabel}
+      </Badge>
+      {job.category?.name && <Badge variant="subtle">{job.category.name}</Badge>}
+      {closingSoon && <Badge variant="warning-subtle">Closing soon</Badge>}
+      {isClosed && <Badge variant="danger-subtle">Closed</Badge>}
+    </div>
+  );
+
+  const salaryAndTime = (
+    <>
+      <span className="font-mono text-mono-sm text-text tabular-nums">
+        {job.salary_range || "Salary not listed"}
+      </span>
+      <span
+        className="font-label text-label-sm text-text-muted tabular-nums whitespace-nowrap"
+        title={formatDate(job.posted_at)}
+      >
+        {posted}
+      </span>
+    </>
+  );
+
+  if (isList) {
+    const listBody = (
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-16 w-full">
+        <div className="flex flex-col gap-16 min-w-0">
+          {header}
+          {badges}
+        </div>
+        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-8 sm:gap-4 pt-16 sm:pt-0 sm:pl-24 border-t sm:border-t-0 sm:border-l border-border shrink-0">
+          {salaryAndTime}
+        </div>
+      </div>
+    );
+
+    if (isClosed) {
+      return (
+        <div aria-disabled="true" className={cardClassName}>
+          {listBody}
+        </div>
+      );
+    }
+    return (
+      <Link href={`/jobs/${job.job_id}`} className={cardClassName}>
+        {listBody}
+      </Link>
+    );
+  }
+
+  const gridBody = (
+    <>
+      <div className="flex flex-col gap-16">
+        {header}
+        {badges}
+      </div>
+      <div className="flex items-center justify-between gap-16 pt-16 border-t border-border">
+        {salaryAndTime}
+      </div>
+    </>
+  );
+
+  if (isClosed) {
+    return (
+      <div
+        aria-disabled="true"
+        className={cn(cardClassName, "flex flex-col justify-between gap-16")}
+      >
+        {gridBody}
+      </div>
+    );
+  }
 
   return (
     <Link
       href={`/jobs/${job.job_id}`}
-      className="group h-full bg-surface dark:bg-dark-surface border border-border dark:border-border hover:border-primary dark:hover:border-primary rounded-card p-32 shadow-sm hover:shadow-card flex flex-col justify-between gap-32 transition-all duration-150 ease-out"
+      className={cn(cardClassName, "flex flex-col justify-between gap-16")}
     >
-      <div className="flex flex-col gap-32">
-        <header className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-16 min-w-0">
-            <div className="w-11 h-11 rounded bg-primary-subtle dark:bg-dark-primary-subtle text-primary-foreground dark:text-dark-on-primary-subtle flex items-center justify-center font-headline text-title-md shrink-0">
-              {employer?.company_name?.[0] ?? job.title[0]}
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-title text-title-md text-text group-hover:text-primary dark:group-hover:text-primary transition-colors duration-150 ease-out">
-                {job.title}
-              </h3>
-              <p className="font-body text-body-md text-text-muted">
-                {employer?.company_name ?? "Employer"} · {location}
-              </p>
-            </div>
-          </div>
-          <Icon name="arrow_outward" className="text-text-muted group-hover:text-primary text-[20px] shrink-0 transition-colors duration-150 ease-out" />
-        </header>
-        <div className="flex flex-wrap items-center gap-4">
-          <Badge variant="primary-subtle" className="text-[11px]">
-            {jobTypeLabel}
-          </Badge>
-          {closingSoon && (
-            <Badge variant="warning-subtle" className="text-[11px]">
-              Closing soon
-            </Badge>
-          )}
-          {isClosed && (
-            <Badge variant="danger-subtle" className="text-[11px]">
-              Closed
-            </Badge>
-          )}
-        </div>
-      </div>
-      <div className="flex items-center justify-between pt-2 border-t border-border dark:border-border">
-        <span className="font-mono text-mono-sm text-text tabular-nums">
-          {job.salary_range ?? "Competitive"}
-        </span>
-        <span className="font-label text-label-sm text-text-muted tabular-nums">
-          {posted}
-        </span>
-      </div>
+      {gridBody}
     </Link>
   );
 }
+
+export default JobCard;

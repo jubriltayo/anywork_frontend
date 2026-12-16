@@ -9,18 +9,21 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-plus-jakarta-sans",
   weight: ["500", "600", "700"],
+  display: "swap",
 });
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
   variable: "--font-dm-sans",
-  weight: ["300", "400", "500", "600"],
+  weight: ["400", "500", "600"],
+  display: "swap",
 });
 
 const jetBrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains-mono",
   weight: ["400", "500", "600"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -39,6 +42,8 @@ export const metadata: Metadata = {
   },
 };
 
+const themeInitScript = `(function(){try{var k='anywork-theme';var s=localStorage.getItem(k)||'system';var d=s==='dark'||(s==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.remove('light','dark');r.classList.add(d?'dark':'light');}catch(e){document.documentElement.classList.add('light');}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -47,12 +52,12 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className="scroll-smooth">
       <head>
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-        />
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${plusJakartaSans.variable} ${dmSans.variable} ${jetBrainsMono.variable} antialiased font-body`}>
+      <body
+        className={`${plusJakartaSans.variable} ${dmSans.variable} ${jetBrainsMono.variable} bg-bg text-text antialiased font-body min-h-screen flex flex-col`}
+      >
         <ThemeProvider>
           <AuthProvider>
             <NotificationProvider>{children}</NotificationProvider>

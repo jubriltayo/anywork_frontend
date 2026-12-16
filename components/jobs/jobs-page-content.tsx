@@ -1,27 +1,44 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { useJobs } from "@/lib/hooks/use-jobs";
 import { JobService } from "@/lib/services/job";
 import { JobCard } from "@/components/jobs/job-card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Drawer } from "@/components/ui/drawer";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
 import type { JobSearchFilters } from "@/lib/types/api";
+import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 10;
+
+const JOB_TYPE_OPTIONS = [
+  { value: "full-time", label: "Full-time" },
+  { value: "part-time", label: "Part-time" },
+  { value: "remote", label: "Remote" },
+];
+
+function jobTypeLabel(value: string): string {
+  return JOB_TYPE_OPTIONS.find((t) => t.value === value)?.label ?? value;
+}
 
 export function JobsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
+
+  const [initialParams] = useState(() => ({
+    page: Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1),
+    search: searchParams.get("search") || undefined,
+    job_type: searchParams.get("job_type") || undefined,
+    location: searchParams.get("location") || undefined,
+    category: searchParams.get("category") || undefined,
+  }));
 
   const {
     jobs,
@@ -32,16 +49,14 @@ export function JobsPageContent() {
     totalCount,
     hasNext,
     hasPrevious,
-    searchJobs,
     updateFilters,
     clearFilters,
-    nextPage,
-    previousPage,
-  } = useJobs(1, {
-    search: searchParams.get("search") || undefined,
-    job_type: searchParams.get("job_type") || undefined,
-    location: searchParams.get("location") || undefined,
-    category: searchParams.get("category") || undefined,
+    setPage,
+  } = useJobs(initialParams.page, {
+    search: initialParams.search,
+    job_type: initialParams.job_type,
+    location: initialParams.location,
+    category: initialParams.category,
   });
 
   const [categories, setCategories] = useState<
@@ -52,23 +67,21 @@ export function JobsPageContent() {
   >([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [locationFilter, setLocationFilter] = useState(
-    searchParams.get("location") || ""
+    initialParams.location || ""
   );
   const [categoryFilter, setCategoryFilter] = useState(
-    searchParams.get("category") || ""
+    initialParams.category || ""
   );
   const [jobTypeFilter, setJobTypeFilter] = useState(
-    searchParams.get("job_type") || ""
+    initialParams.job_type || ""
   );
-  const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
+  const [searchQuery, setSearchQuery] = useState(initialParams.search || "");
 
   const hasActiveFilters =
     Boolean(filters.search) ||
     Boolean(filters.job_type) ||
     Boolean(filters.location) ||
     Boolean(filters.category);
-
-  const paramsRef = useRef(searchParams);
 
   useEffect(() => {
     let mounted = true;
@@ -82,62 +95,61 @@ export function JobsPageContent() {
         setCategories(cats);
         setLocations(locs);
       } catch {
-        // Filter options non-critical
+        // Filter options are non-critical
       }
     };
     load();
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const syncUrl = useCallback(
-    (newFilters: JobSearchFilters) => {
-      const params = new URLSearchParams(paramsRef.current);
-      Object.entries(newFilters).forEach(([key, value]) => {
-        if (value === undefined || value === "" || value === null) {
-          params.delete(key);
-        } else {
-          params.set(key, String(value));
-        }
-      });
-      params.set("page", "1");
-      router.push(`${pathname}?${params.toString()}`);
+    (newFilters: JobSearchFilters, nextPage?: number) => {
+      const params = new URLSearchParams();
+      if (newFilters.search) params.set("search", newFilters.search);
+      if (newFilters.job_type) params.set("job_type", newFilters.job_type);
+      if (newFilters.location) params.set("location", newFilters.location);
+      if (newFilters.category) params.set("category", newFilters.category);
+      if (nextPage && nextPage > 1) params.set("page", String(nextPage));
+      const query = params.toString();
+      router.push(query ? `${pathname}?${query}` : pathname);
     },
     [router, pathname]
   );
 
-  const handleSearchChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setSearchQuery(e.target.value);
+  const applyFilters = useCallback(
+    (override?: Partial<{
+      search: string;
+      job_type: string;
+      location: string;
+      category: string;
+    }>) => {
+      const next = {
+        search: (override?.search ?? searchQuery).trim() || undefined,
+        job_type: (override?.job_type ?? jobTypeFilter) || undefined,
+        location: (override?.location ?? locationFilter) || undefined,
+        category: (override?.category ?? categoryFilter) || undefined,
+      };
+      updateFilters(next);
+      syncUrl(next);
     },
-    []
+    [searchQuery, jobTypeFilter, locationFilter, categoryFilter, updateFilters, syncUrl]
   );
 
-  const applyFilters = useCallback(() => {
-    updateFilters({
-      search: searchQuery || undefined,
-      job_type: jobTypeFilter || undefined,
-      location: locationFilter || undefined,
-      category: categoryFilter || undefined,
-    });
-    syncUrl({
-      search: searchQuery || undefined,
-      job_type: jobTypeFilter || undefined,
-      location: locationFilter || undefined,
-      category: categoryFilter || undefined,
-    });
-    setFiltersOpen(false);
-  }, [searchQuery, jobTypeFilter, locationFilter, categoryFilter, updateFilters, syncUrl]);
-
-  const removeFilter = useCallback((key: string) => {
-    const next: JobSearchFilters = { ...filters };
-    delete next[key as keyof JobSearchFilters];
-    if (key === "search") setSearchQuery("");
-    if (key === "job_type") setJobTypeFilter("");
-    if (key === "location") setLocationFilter("");
-    if (key === "category") setCategoryFilter("");
-    updateFilters(next);
-    syncUrl(next);
-  }, [filters, updateFilters, syncUrl]);
+  const removeFilter = useCallback(
+    (key: string) => {
+      const next: JobSearchFilters = { ...filters };
+      delete next[key as keyof JobSearchFilters];
+      if (key === "search") setSearchQuery("");
+      if (key === "job_type") setJobTypeFilter("");
+      if (key === "location") setLocationFilter("");
+      if (key === "category") setCategoryFilter("");
+      updateFilters(next);
+      syncUrl(next);
+    },
+    [filters, updateFilters, syncUrl]
+  );
 
   const handleClearAll = useCallback(() => {
     clearFilters();
@@ -148,316 +160,410 @@ export function JobsPageContent() {
     syncUrl({});
   }, [clearFilters, syncUrl]);
 
-  const jobTypeOptions = [
-    { value: "full-time", label: "Full-time" },
-    { value: "part-time", label: "Part-time" },
-    { value: "remote", label: "Remote" },
-  ];
+  const handleSearchSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    applyFilters({ search: searchQuery });
+  };
 
-  if (loading) {
-    return (
-      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-        <div className="max-w-[1280px] mx-auto">
-          <div className="space-y-8">
-            <Skeleton className="h-5 w-1/3" />
-            <Skeleton className="h-10 w-1/2" />
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-80 w-full rounded-card border border-border" />
-            ))}
-          </div>
-        </div>
-      </main>
-    );
-  }
+  const handleJobTypeChange = (value: string) => {
+    setJobTypeFilter(value);
+    applyFilters({ job_type: value });
+  };
 
-  if (error) {
-    return (
-      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-        <div className="max-w-[1280px] mx-auto">
-          <ErrorState
-            title="Unable to load jobs"
-            description={error}
-            onRetry={() => window.location.reload()}
-          />
-        </div>
-      </main>
-    );
-  }
+  const handleCategoryChange = (value: string) => {
+    setCategoryFilter(value);
+    applyFilters({ category: value });
+  };
+
+  const handleLocationChange = (value: string) => {
+    setLocationFilter(value);
+    applyFilters({ location: value });
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    const params: JobSearchFilters = { ...filters };
+    syncUrl(params, nextPage);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const activeChips: { key: keyof JobSearchFilters; label: string }[] = [];
+  if (filters.search) activeChips.push({ key: "search", label: filters.search });
+  if (filters.job_type)
+    activeChips.push({ key: "job_type", label: jobTypeLabel(filters.job_type) });
+  if (filters.category)
+    activeChips.push({
+      key: "category",
+      label:
+        categories.find((c) => c.category_id === filters.category)?.name ||
+        filters.category,
+    });
+  if (filters.location)
+    activeChips.push({ key: "location", label: filters.location });
+
+  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const countLabel = loading
+    ? "Loading open roles…"
+    : error
+      ? "Unable to load open roles right now"
+      : totalCount === 0
+        ? "No open roles right now"
+        : `Showing ${jobs.length} of ${totalCount.toLocaleString()} open ${
+            totalCount === 1 ? "role" : "roles"
+          }`;
+
+  const filterPanel = (
+    <FilterPanel
+      categories={categories}
+      locations={locations}
+      jobTypeFilter={jobTypeFilter}
+      categoryFilter={categoryFilter}
+      locationFilter={locationFilter}
+      hasActiveFilters={hasActiveFilters}
+      onJobTypeChange={handleJobTypeChange}
+      onCategoryChange={handleCategoryChange}
+      onLocationChange={handleLocationChange}
+      onClearAll={handleClearAll}
+    />
+  );
 
   return (
-    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-      <div className="max-w-[1280px] mx-auto">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-32 mb-48">
-          <div>
-            <p className="font-label text-label-lg text-primary uppercase tracking-wider mb-2">
-              Open roles
-            </p>
-            <h1 className="font-display text-3xl font-bold text-text tracking-tight">
-              Find your next opportunity
-            </h1>
-            <p className="font-body text-body-md text-text-muted mt-2">
-              {totalCount.toLocaleString()} {totalCount === 1 ? "job" : "jobs"} available
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-16 lg:flex-nowrap lg:gap-24">
-            <div className="relative flex-1 min-w-[240px]">
-              <Icon name="search" className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <Input
-                placeholder="Search by title, skill, or keyword…"
-                value={searchQuery}
-                onChange={handleSearchChange}
-                className="pl-12"
-              />
+    <main className="bg-bg min-h-screen flex-1">
+      {/* Deep teal header strip */}
+      <section className="bg-primary dark:bg-surface border-b border-primary-hover dark:border-border py-32">
+        <div className="max-w-[1280px] mx-auto px-16 lg:px-24 flex flex-col gap-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-16">
+            <div>
+              <h1 className="font-headline text-headline-lg-mobile md:text-headline-md text-primary-foreground dark:text-text">
+                Open positions
+              </h1>
+              <p className="font-body text-body-md text-primary-foreground/90 dark:text-text-muted mt-4 tabular-nums">
+                {countLabel}
+              </p>
             </div>
-
             <Button
+              type="button"
+              variant="secondary"
               onClick={() => setFiltersOpen(true)}
-              className="flex items-center gap-2"
+              className="lg:hidden self-start md:self-auto"
+              aria-haspopup="dialog"
             >
-              <Icon name="tune" size="20px" />
+              <Icon name="tune" size={20} />
               Filters
               {hasActiveFilters && (
-                <Badge variant="danger-subtle" className="h-5 w-5 px-2 text-[10px]">
-                  !
-                </Badge>
+                <span className="ml-4 inline-flex min-w-[20px] h-[20px] items-center justify-center rounded-full bg-primary px-4 font-label text-label-sm text-primary-foreground tabular-nums">
+                  {activeChips.length}
+                </span>
               )}
             </Button>
-
-            {hasActiveFilters && (
-              <Button variant="outline" onClick={handleClearAll} size="md">
-                <Icon name="close" size="20px" className="mr-2" /> Clear all
-              </Button>
-            )}
           </div>
+
+          <form
+            onSubmit={handleSearchSubmit}
+            role="search"
+            className="bg-surface dark:bg-surface-subtle border border-border rounded-control p-8 shadow-md grid grid-cols-1 md:grid-cols-12 gap-8"
+          >
+            <div className="md:col-span-6 relative flex items-center">
+              <Icon
+                name="search"
+                size={20}
+                className="absolute left-16 text-text-muted pointer-events-none"
+              />
+              <input
+                type="search"
+                name="search"
+                aria-label="Search jobs"
+                placeholder="Search job title, skill, or company"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="min-h-[44px] w-full rounded-control border-0 bg-transparent pl-[40px] pr-16 py-8 font-body text-body-md text-text placeholder:text-text-muted focus:ring-2 focus:ring-primary focus:outline-none"
+              />
+            </div>
+            <div className="md:col-span-4 relative flex items-center border-t md:border-t-0 md:border-l border-border pt-8 md:pt-0 md:pl-8">
+              <Icon
+                name="location_on"
+                size={20}
+                className="absolute left-16 md:left-24 text-text-muted pointer-events-none"
+              />
+              <input
+                type="text"
+                name="location"
+                aria-label="Location"
+                placeholder="City, state, or Remote"
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    applyFilters({ location: locationFilter });
+                  }
+                }}
+                className="min-h-[44px] w-full rounded-control border-0 bg-transparent pl-[40px] md:pl-[48px] pr-16 py-8 font-body text-body-md text-text placeholder:text-text-muted focus:ring-2 focus:ring-primary focus:outline-none"
+              />
+            </div>
+            <div className="md:col-span-2 flex">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center min-h-[44px] px-16 py-8 rounded-control bg-accent text-on-accent hover:opacity-90 font-label text-label-lg transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Search
+              </button>
+            </div>
+          </form>
         </div>
+      </section>
 
-        {/* Active filter chips */}
-        {hasActiveFilters && (
-          <div className="flex flex-wrap gap-4 mb-48">
-            {filters.search && (
-              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
-                {filters.search}
-                <button
-                  onClick={() => removeFilter("search")}
-                  className="ml-1 text-primary hover:underline"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            {filters.job_type && (
-              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
-                {jobTypeOptions.find((t) => t.value === filters.job_type)?.label}
-                <button
-                  onClick={() => removeFilter("job_type")}
-                  className="ml-1 text-primary hover:underline"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            {filters.location && (
-              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
-                {filters.location}
-                <button
-                  onClick={() => removeFilter("location")}
-                  className="ml-1 text-primary hover:underline"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            {filters.category && (
-              <span className="inline-flex items-center gap-2 px-16 py-3.5 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium">
-                {categories.find((c) => c.category_id === filters.category)?.name ||
-                  filters.category}
-                <button
-                  onClick={() => removeFilter("category")}
-                  className="ml-1 text-primary hover:underline"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            <button
-              onClick={handleClearAll}
-              className="px-16 py-3.5 rounded-full border border-border text-text-muted hover:bg-surface-subtle transition-colors duration-150 ease-out text-xs"
-            >
-              Clear all
-            </button>
-          </div>
-        )}
-
-        {/* Results */}
-        <div className="grid lg:grid-cols-[280px_1fr] gap-48">
-          {/* Filter sidebar (desktop) */}
-          <aside className="hidden lg:block flex-col gap-48">
-            <FilterPanel
-              categories={categories}
-              locations={locations}
-              categoryFilter={categoryFilter}
-              locationFilter={locationFilter}
-              jobTypeFilter={jobTypeFilter}
-              onCategoryChange={setCategoryFilter}
-              onLocationChange={setLocationFilter}
-              onJobTypeChange={setJobTypeFilter}
-            />
+      <div className="max-w-[1280px] w-full mx-auto px-16 lg:px-24 py-32">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-32 items-start">
+          {/* Desktop filter sidebar */}
+          <aside
+            aria-label="Job filters"
+            className="hidden lg:flex lg:col-span-3 bg-surface border border-border rounded-card p-24 shadow-sm flex-col gap-24 lg:sticky lg:top-24"
+          >
+            {filterPanel}
           </aside>
 
-          {/* Listings */}
-          <div className="flex flex-col gap-16">
-            <div className="flex items-center justify-between">
-              <p className="font-body text-body-md text-text-muted">
-                Showing {jobs.length} of {totalCount.toLocaleString()} jobs
-              </p>
-              <div className="flex items-center gap-2 text-text-muted text-sm">
-                <span>Page {page}</span>
+          {/* Results */}
+          <section
+            aria-label="Job results"
+            className="lg:col-span-9 flex flex-col gap-24"
+          >
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center gap-8">
+                <span className="font-label text-label-md text-text-muted mr-4">
+                  Active:
+                </span>
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => removeFilter(chip.key)}
+                    aria-label={`Remove ${chip.label} filter`}
+                    className="inline-flex items-center gap-4 min-h-[32px] px-8 py-4 rounded-full bg-primary-subtle text-on-primary-subtle font-label text-label-md hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span>{chip.label}</span>
+                    <Icon name="close" size={16} />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="font-label text-label-md text-text-muted hover:text-primary inline-flex items-center min-h-[32px] px-4 transition-colors duration-150 ease-out"
+                >
+                  Clear all
+                </button>
               </div>
-            </div>
+            )}
 
-            {jobs.length === 0 ? (
+            {error ? (
+              <ErrorState
+                title="Unable to load jobs"
+                description={error}
+                onRetry={() => window.location.reload()}
+              />
+            ) : loading ? (
+              <div className="flex flex-col gap-16">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-[168px] animate-pulse rounded-card border border-border bg-surface"
+                  />
+                ))}
+              </div>
+            ) : jobs.length === 0 ? (
               <EmptyState
-                title="No jobs found"
-                description="Try adjusting your search or filters"
-                action={{ label: "Clear filters", href: "/jobs" }}
+                title="No jobs match these filters"
+                description="Try removing a filter or searching with a broader term."
+                action={{ label: "Clear filters", onClick: handleClearAll }}
+                icon={<Icon name="search_off" size={24} />}
               />
             ) : (
-              <div className="space-y-16">
+              <div className="flex flex-col gap-16">
                 {jobs.map((job) => (
-                  <JobCard key={job.job_id} job={job} showCompany />
+                  <JobCard key={job.job_id} job={job} showCompany variant="list" />
                 ))}
               </div>
             )}
 
-            {(hasNext || hasPrevious) && (
-              <div className="mt-32 flex items-center justify-center gap-16 pt-16 border-t border-border/50">
-                <Pagination
-                  page={page}
-                  pageCount={Math.max(1, Math.ceil(totalCount / 10))}
-                  onPageChange={(p) => {
-                    const params = new URLSearchParams(paramsRef.current);
-                    params.set("page", String(p));
-                    router.push(`${pathname}?${params.toString()}`);
-                  }}
-                />
-              </div>
+            {(hasNext || hasPrevious) && !loading && !error && (
+              <Pagination
+                page={page}
+                pageCount={pageCount}
+                onPageChange={handlePageChange}
+              />
             )}
-          </div>
+          </section>
         </div>
-
-        {/* Mobile filter drawer */}
-        <Drawer open={filtersOpen} onOpenChange={setFiltersOpen} side="left">
-          <FilterPanel
-            categories={categories}
-            locations={locations}
-            categoryFilter={categoryFilter}
-            locationFilter={locationFilter}
-            jobTypeFilter={jobTypeFilter}
-            onCategoryChange={setCategoryFilter}
-            onLocationChange={setLocationFilter}
-            onJobTypeChange={setJobTypeFilter}
-            onApply={applyFilters}
-            mobile
-          />
-        </Drawer>
       </div>
+
+      {/* Mobile filter drawer */}
+      <Drawer open={filtersOpen} onOpenChange={setFiltersOpen} side="left">
+        <div className="flex flex-col gap-24">
+          {filterPanel}
+          <Button
+            type="button"
+            onClick={() => setFiltersOpen(false)}
+            className="w-full"
+          >
+            Show results
+            {!loading && !error && (
+              <span className="ml-4 tabular-nums">({totalCount.toLocaleString()})</span>
+            )}
+          </Button>
+        </div>
+      </Drawer>
     </main>
+  );
+}
+
+function FilterRow({
+  name,
+  label,
+  checked,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label className="flex items-center gap-8 min-h-[44px] cursor-pointer group">
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        className="sr-only peer"
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2",
+          checked
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-surface group-hover:border-primary"
+        )}
+      >
+        {checked && <Icon name="check" size={12} />}
+      </span>
+      <span className="font-body text-body-md text-text flex-1">{label}</span>
+    </label>
   );
 }
 
 function FilterPanel({
   categories,
   locations,
+  jobTypeFilter,
   categoryFilter,
   locationFilter,
-  jobTypeFilter,
+  hasActiveFilters,
+  onJobTypeChange,
   onCategoryChange,
   onLocationChange,
-  onJobTypeChange,
-  onApply,
-  mobile = false,
+  onClearAll,
 }: {
   categories: { category_id: string; name: string }[];
   locations: { location_id: string; city: string; state: string }[];
+  jobTypeFilter: string;
   categoryFilter: string;
   locationFilter: string;
-  jobTypeFilter: string;
-  onCategoryChange: (v: string) => void;
-  onLocationChange: (v: string) => void;
-  onJobTypeChange: (v: string) => void;
-  onApply?: () => void;
-  mobile?: boolean;
+  hasActiveFilters: boolean;
+  onJobTypeChange: (value: string) => void;
+  onCategoryChange: (value: string) => void;
+  onLocationChange: (value: string) => void;
+  onClearAll: () => void;
 }) {
-  const jobTypeOptions = [
-    { value: "full-time", label: "Full-time" },
-    { value: "part-time", label: "Part-time" },
-    { value: "remote", label: "Remote" },
-  ];
-
   return (
-    <div className="space-y-32">
-      <div className="space-y-8">
-        <p className="font-label text-label-md text-text uppercase tracking-wider mb-2">
-          Job type
-        </p>
-        <Select
-          value={jobTypeFilter}
-          onChange={(e) => onJobTypeChange(e.target.value)}
-          className="w-full"
+    <>
+      <div className="flex items-center justify-between pb-8 border-b border-border">
+        <h2 className="font-title text-title-md text-text">Filters</h2>
+        <button
+          type="button"
+          onClick={onClearAll}
+          disabled={!hasActiveFilters}
+          className="font-label text-label-md text-primary hover:underline disabled:text-text-muted disabled:no-underline disabled:opacity-60 transition-colors duration-150 ease-out"
         >
-          <option value="">All types</option>
-          {jobTypeOptions.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </Select>
+          Clear all
+        </button>
       </div>
 
-      <div className="space-y-8">
-        <p className="font-label text-label-md text-text uppercase tracking-wider mb-2">
+      <fieldset className="flex flex-col gap-4">
+        <legend className="font-label text-label-lg text-text mb-4">
+          Job type
+        </legend>
+        {JOB_TYPE_OPTIONS.map((opt) => (
+          <FilterRow
+            key={opt.value}
+            name="job-type-filter"
+            label={opt.label}
+            checked={jobTypeFilter === opt.value}
+            onChange={() => {
+              if (jobTypeFilter !== opt.value) onJobTypeChange(opt.value);
+            }}
+          />
+        ))}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4 pt-16 border-t border-border">
+        <legend className="font-label text-label-lg text-text mb-4">
           Category
-        </p>
-        <Select value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} className="w-full">
-          <option value="">All categories</option>
-          {categories.map((cat) => (
-            <option key={cat.category_id} value={cat.category_id}>
-              {cat.name}
-            </option>
-          ))}
-        </Select>
-      </div>
+        </legend>
+        {categories.length === 0 ? (
+          <p className="font-body text-body-md text-text-muted">
+            Job categories aren&apos;t available right now.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-4 max-h-[264px] overflow-y-auto pr-4">
+            {categories.map((cat) => (
+              <FilterRow
+                key={cat.category_id}
+                name="category-filter"
+                label={cat.name}
+                checked={categoryFilter === cat.category_id}
+                onChange={() => onCategoryChange(cat.category_id)}
+              />
+            ))}
+          </div>
+        )}
+      </fieldset>
 
-      <div className="space-y-8">
-        <p className="font-label text-label-md text-text uppercase tracking-wider mb-2">
+      <div className="flex flex-col gap-4 pt-16 border-t border-border">
+        <label
+          htmlFor="location-filter"
+          className="font-label text-label-lg text-text"
+        >
           Location
-        </p>
-        <Select value={locationFilter} onChange={(e) => onLocationChange(e.target.value)} className="w-full">
+        </label>
+        <Select
+          id="location-filter"
+          value={locationFilter}
+          onChange={(e) => onLocationChange(e.target.value)}
+        >
           <option value="">All locations</option>
           {locations.map((loc) => (
-            <option key={loc.location_id} value={`${loc.city}, ${loc.state}`}>
+            <option
+              key={loc.location_id}
+              value={`${loc.city}, ${loc.state}`}
+            >
               {loc.city}, {loc.state}
             </option>
           ))}
         </Select>
+        {locationFilter &&
+          !locations.some(
+            (loc) => `${loc.city}, ${loc.state}` === locationFilter
+          ) && (
+            <p className="font-label text-label-sm text-text-muted">
+              Searching for “{locationFilter}”
+            </p>
+          )}
       </div>
-
-      {mobile && onApply && (
-        <div className="pt-32 border-t border-border/50 flex gap-16">
-          <div className="flex-1">
-            <Button variant="outline" onClick={() => {}} className="w-full">
-              Cancel
-            </Button>
-          </div>
-          <div className="flex-1">
-            <Button onClick={onApply} className="w-full">
-              Show results
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
 }
+
+export default JobsPageContent;

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 interface EmptyStateProps {
   title: string;
   description?: string;
-  action?: { label: string; href: string };
+  action?: { label: string; href?: string; onClick?: () => void };
   icon?: React.ReactNode;
   className?: string;
 }
@@ -17,27 +17,37 @@ export function EmptyState({
   icon,
   className,
 }: EmptyStateProps) {
+  const actionClassName =
+    "inline-flex items-center justify-center min-h-[44px] gap-8 px-24 py-8 rounded-control border border-primary text-primary font-label text-label-lg hover:bg-primary hover:text-primary-foreground transition-colors duration-150 ease-out";
+
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center py-20 px-6 text-center rounded-card border border-border bg-surface shadow-soft",
+        "flex flex-col items-center justify-center py-48 px-24 text-center rounded-card border border-border bg-surface shadow-sm",
         className
       )}
     >
       {icon && (
-        <div className="w-16 h-16 rounded-xl bg-primary/10 flex items-center justify-center mb-4 text-primary">
+        <div className="w-48 h-48 rounded-full bg-primary-subtle flex items-center justify-center mb-16 text-on-primary-subtle">
           {icon}
         </div>
       )}
-      <h3 className="text-text font-semibold text-lg mb-2">{title}</h3>
+      <h3 className="font-title text-title-md text-text mb-8">{title}</h3>
       {description && (
-        <p className="text-text-muted text-sm max-w-xs mb-6">{description}</p>
+        <p className="font-body text-body-md text-text-muted max-w-md mb-24">
+          {description}
+        </p>
       )}
-      {action && (
-        <Link href={action.href} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-control border text-sm font-medium text-primary border-primary hover:bg-primary hover:text-primary-foreground transition-colors">
-          {action.label}
-        </Link>
-      )}
+      {action &&
+        (action.onClick ? (
+          <button type="button" onClick={action.onClick} className={actionClassName}>
+            {action.label}
+          </button>
+        ) : action.href ? (
+          <Link href={action.href} className={actionClassName}>
+            {action.label}
+          </Link>
+        ) : null)}
     </div>
   );
 }

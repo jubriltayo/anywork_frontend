@@ -28,24 +28,31 @@ interface TabsContentProps {
   className?: string;
 }
 
-function Tabs({
-  value,
-  onValueChange,
-  children,
-  className,
-}: TabsProps) {
+const TabsContext = React.createContext<{
+  value: string;
+  onValueChange: (value: string) => void;
+} | null>(null);
+
+function useTabsContext() {
+  const ctx = React.useContext(TabsContext);
+  if (!ctx) throw new Error("Tabs components must be used inside <Tabs>");
+  return ctx;
+}
+
+function Tabs({ value, onValueChange, children, className }: TabsProps) {
   return (
-    <div className={cn("relative", className)}>
-      <TabsList>{children}</TabsList>
-    </div>
+    <TabsContext.Provider value={{ value, onValueChange }}>
+      <div className={cn("relative", className)}>{children}</div>
+    </TabsContext.Provider>
   );
 }
 
 function TabsList({ children, className }: TabsListProps) {
   return (
     <div
+      role="tablist"
       className={cn(
-        "inline-flex items-center gap-1 p-1 bg-surface border border-border rounded-card",
+        "inline-flex flex-wrap items-center gap-4 p-4 bg-surface border border-border rounded-control",
         className
       )}
     >
@@ -54,16 +61,20 @@ function TabsList({ children, className }: TabsListProps) {
   );
 }
 
-function TabsTrigger({
-  value,
-  children,
-  className,
-}: TabsTriggerProps) {
-  const active = true; // managed by parent via CSS data-state
+function TabsTrigger({ value, children, className }: TabsTriggerProps) {
+  const ctx = useTabsContext();
+  const active = ctx.value === value;
   return (
     <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={() => ctx.onValueChange(value)}
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "inline-flex items-center justify-center gap-8 min-h-[44px] whitespace-nowrap rounded-control px-16 py-8 font-label text-label-lg transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        active
+          ? "bg-primary-subtle text-on-primary-subtle"
+          : "text-text-muted hover:text-text hover:bg-surface-subtle",
         className
       )}
     >
@@ -72,13 +83,13 @@ function TabsTrigger({
   );
 }
 
-function TabsContent({
-  value,
-  children,
-  className,
-}: TabsContentProps) {
+function TabsContent({ value, children, className }: TabsContentProps) {
+  const ctx = useTabsContext();
+  if (ctx.value !== value) return null;
   return (
-    <div className={cn("mt-3", className)}>{children}</div>
+    <div role="tabpanel" className={cn("mt-24", className)}>
+      {children}
+    </div>
   );
 }
 

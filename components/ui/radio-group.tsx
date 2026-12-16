@@ -11,6 +11,7 @@ interface RadioProps {
   label?: string;
   disabled?: boolean;
   className?: string;
+  name?: string;
 }
 
 export function Radio({
@@ -20,31 +21,40 @@ export function Radio({
   label,
   disabled = false,
   className,
+  name = "radio-group",
 }: RadioProps) {
   return (
     <label
       className={cn(
-        "flex items-center gap-2 rounded-control border px-3 py-2 text-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
-        checked ? "border-primary bg-primary/5" : "border-border",
+        "flex min-h-[44px] items-center gap-8 rounded-control border px-16 py-8 font-body text-body-md cursor-pointer transition-colors duration-150 ease-out",
+        checked ? "border-primary bg-primary-subtle" : "border-border bg-surface hover:border-primary",
+        disabled && "opacity-50 cursor-not-allowed",
         className
       )}
     >
       <input
         type="radio"
-        name="radio-group"
+        name={name}
         value={value}
         checked={checked}
         onChange={() => onChange(value)}
         disabled={disabled}
-        className="sr-only peer size-4 shrink-0 rounded-sm border-ring text-primary"
+        className="sr-only"
       />
-      <span className="inline-flex h-5 w-5 shrink-0 rounded-full border-2 transition-all">
-        <span className={cn(
-          "block h-2.5 w-2.5 rounded-full bg-primary transition-all",
-          checked ? "opacity-100 scale-100" : "opacity-0 scale-0"
-        )} />
+      <span
+        className={cn(
+          "inline-flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+          checked ? "border-primary" : "border-border"
+        )}
+      >
+        <span
+          className={cn(
+            "block h-[10px] w-[10px] rounded-full bg-primary transition-opacity",
+            checked ? "opacity-100" : "opacity-0"
+          )}
+        />
       </span>
-      {label && <span>{label}</span>}
+      {label && <span className="text-text">{label}</span>}
     </label>
   );
 }

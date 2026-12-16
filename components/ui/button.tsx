@@ -7,26 +7,28 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded border bg-transparent px-4 py-2 text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-8 min-h-[44px] rounded-control border font-label whitespace-nowrap transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         primary:
-          "bg-primary text-primary-foreground border border-transparent hover:bg-primary-hover dark:hover:bg-primary-hover focus-visible:ring-primary/20",
+          "bg-primary text-primary-foreground border-transparent hover:bg-primary-hover",
         secondary:
-          "bg-surface border border-border text-text hover:bg-surface-subtle dark:hover:bg-dark-surface-subtle focus-visible:ring-ring/50",
+          "bg-surface text-text border-border hover:border-primary hover:text-primary",
         ghost:
-          "hover:bg-surface-subtle dark:hover:bg-dark-surface-subtle text-text focus-visible:ring-ring/50",
+          "bg-transparent text-text border-transparent hover:bg-surface-subtle",
         danger:
-          "bg-danger text-danger-foreground border border-transparent hover:bg-danger/90 focus-visible:ring-danger/20",
+          "bg-danger text-danger-foreground border-transparent hover:bg-danger/90",
         outline:
-          "border border-border text-text hover:bg-surface-subtle hover:text-text focus-visible:ring-ring/50",
+          "bg-transparent text-text border-border hover:bg-surface-subtle",
+        accent:
+          "bg-accent text-on-accent border-transparent hover:bg-accent/90",
       },
       size: {
-        sm: "h-8 px-3 text-label-sm",
-        md: "h-10 px-4 text-label-lg",
-        lg: "h-12 px-6 text-label-lg",
-        icon: "size-10",
+        sm: "px-16 py-8 text-label-md",
+        md: "px-24 py-8 text-label-lg",
+        lg: "px-32 py-12 text-label-lg",
+        icon: "w-[44px] h-[44px] p-0",
       },
     },
     defaultVariants: {

@@ -24,42 +24,46 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "rounded-card border bg-surface p-5 shadow-soft",
+        "rounded-lg border p-24 shadow-sm bg-surface",
         accent
-          ? "border-primary/20 bg-primary/5"
+          ? "border-primary/30 bg-primary-subtle"
           : "border-border",
         className
       )}
     >
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-text-muted text-sm font-medium">{title}</p>
-            <p className="text-text font-black text-3xl tracking-tight font-display">
+      <div className="flex flex-col gap-8">
+        <div className="flex items-start justify-between gap-16">
+          <div className="min-w-0">
+            <p className="font-label text-label-md text-text-muted">{title}</p>
+            <p className="font-mono text-[28px] leading-9 font-semibold text-text tracking-tight tabular-nums mt-4">
               {value}
             </p>
             {subtitle && (
-              <p className="text-text-muted text-xs mt-1">{subtitle}</p>
+              <p className="font-body text-body-xs text-text-muted mt-4">
+                {subtitle}
+              </p>
             )}
           </div>
           {icon && (
-            <div className="rounded-lg p-2.5 text-primary">
+            <div className="w-44 h-44 rounded-control bg-primary-subtle text-primary flex items-center justify-center shrink-0">
               {icon}
             </div>
           )}
         </div>
         {trend && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-4">
             <span
               className={cn(
-                "text-xs font-semibold",
+                "font-label text-label-md",
                 trend.positive ? "text-success" : "text-danger"
               )}
             >
               {trend.positive ? "+" : "-"}
               {trend.value}%
             </span>
-            <span className="text-text-muted text-xs">{trend.label}</span>
+            <span className="font-body text-body-xs text-text-muted">
+              {trend.label}
+            </span>
           </div>
         )}
       </div>

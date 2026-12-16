@@ -3,13 +3,26 @@
 import type React from "react";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
 import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { AuthService } from "@/lib/services/auth";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import { JobService } from "@/lib/services/job";
 import type { Job, Resume } from "@/lib/types/api";
-import Link from "next/link";
-import { ArrowLeft, FileText, ArrowRight, Upload, CheckCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { ErrorState } from "@/components/ui/error-state";
+import { Icon } from "@/components/ui/icon";
+import { formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+
+const JOB_TYPE_LABELS: Record<string, string> = {
+  "full-time": "Full-time",
+  "part-time": "Part-time",
+  remote: "Remote",
+};
 
 export function ApplyPageContent() {
   const router = useRouter();
@@ -19,6 +32,7 @@ export function ApplyPageContent() {
   const [job, setJob] = useState<Job | null>(null);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedResume, setSelectedResume] = useState("");
   const [coverLetter, setCoverLetter] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -26,6 +40,8 @@ export function ApplyPageContent() {
   const [success, setSuccess] = useState(false);
 
   const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const [jobRes, resumesRes] = await Promise.all([
         JobService.getJobById(jobId),
@@ -37,7 +53,9 @@ export function ApplyPageContent() {
         setSelectedResume(resumesRes.results[0].resume_id);
       }
     } catch (err) {
-      console.error("Failed to load data:", err);
+      setLoadError(
+        err instanceof Error ? err.message : "Failed to load application data"
+      );
     } finally {
       setLoading(false);
     }
@@ -45,13 +63,19 @@ export function ApplyPageContent() {
 
   useEffect(() => {
     const token = AuthService.getAccessToken();
-    if (!token) { router.push("/login"); return; }
+    if (!token) {
+      router.push(`/login?callback=${encodeURIComponent(`/jobs/${jobId}/apply`)}`);
+      return;
+    }
     loadData();
-  }, [router, loadData]);
+  }, [router, loadData, jobId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedResume) { setError("Please select a resume"); return; }
+    if (!selectedResume) {
+      setError("Select a resume before sending your application.");
+      return;
+    }
     setError("");
     setSubmitting(true);
     try {
@@ -66,7 +90,9 @@ export function ApplyPageContent() {
       setSuccess(true);
       setTimeout(() => router.push("/dashboard/applications"), 2500);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to submit application");
+      setError(
+        err instanceof Error ? err.message : "Failed to submit application"
+      );
     } finally {
       setSubmitting(false);
     }
@@ -76,9 +102,21 @@ export function ApplyPageContent() {
     return (
       <>
         <Navbar />
-        <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[#e8ff47]/30 border-t-[#e8ff47] animate-spin" />
-        </div>
+        <main className="bg-bg min-h-screen flex-1">
+          <div className="max-w-[1024px] mx-auto px-16 lg:px-24 py-32">
+            <div className="h-16 w-40 rounded bg-surface-subtle animate-pulse mb-24" />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start">
+              <div className="lg:col-span-8 flex flex-col gap-16">
+                <div className="h-[56px] w-2/3 rounded bg-surface-subtle animate-pulse" />
+                <div className="h-[360px] rounded-card border border-border bg-surface animate-pulse" />
+              </div>
+              <div className="lg:col-span-4 h-[220px] rounded-card border border-border bg-surface animate-pulse" />
+            </div>
+            <p className="sr-only" role="status">
+              Loading application form…
+            </p>
+          </div>
+        </main>
       </>
     );
   }
@@ -87,31 +125,59 @@ export function ApplyPageContent() {
     return (
       <>
         <Navbar />
-        <div className="min-h-screen bg-[#0a0a0f] flex flex-col items-center justify-center">
-          <p className="text-white/40 mb-4">Job not found</p>
-          <Link href="/jobs" className="text-[#e8ff47] text-sm hover:underline">Browse all jobs →</Link>
-        </div>
+        <main className="bg-bg min-h-screen flex-1">
+          <div className="max-w-2xl mx-auto px-16 py-48">
+            <ErrorState
+              title="We couldn't load this job"
+              description={
+                loadError ||
+                "The job posting could not be found. It may have been removed."
+              }
+              action={{ label: "Browse all jobs", href: "/jobs" }}
+            />
+          </div>
+        </main>
+        <Footer />
       </>
     );
   }
+
+  const jobTypeLabel = JOB_TYPE_LABELS[job.job_type] ?? job.job_type;
+  const location = [job.location?.city, job.location?.state]
+    .filter(Boolean)
+    .join(", ");
 
   if (success) {
     return (
       <>
         <Navbar />
-        <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center px-6">
-          <div className="text-center max-w-sm">
-            <div className="w-20 h-20 rounded-2xl bg-[#e8ff47]/10 flex items-center justify-center mx-auto mb-6">
-              <CheckCircle className="w-10 h-10 text-[#e8ff47]" />
+        <main className="bg-bg min-h-screen flex-1 flex items-center justify-center px-16 py-48">
+          <div className="max-w-md w-full bg-surface border border-border rounded-card p-32 text-center flex flex-col items-center gap-16 shadow-sm">
+            <div className="w-56 h-56 rounded-full bg-success-subtle text-on-success-subtle flex items-center justify-center">
+              <Icon name="check_circle" size={28} />
             </div>
-            <h2 className="text-white text-2xl font-black font-display mb-2">Application Sent!</h2>
-            <p className="text-white/40 text-sm mb-6">
-              Your application for <span className="text-white font-semibold">{job.title}</span> has been submitted.
-              We&apos;ll notify you when the employer responds.
+            <div className="flex flex-col gap-8">
+              <h1 className="font-headline text-headline-sm text-text">
+                Application sent
+              </h1>
+              <p className="font-body text-body-md text-text-muted">
+                Your application for{" "}
+                <span className="text-text font-semibold">{job.title}</span> has
+                been sent. We&apos;ll notify you when the employer responds.
+              </p>
+            </div>
+            <p className="font-label text-label-sm text-text-muted" role="status">
+              Redirecting to your applications…
             </p>
-            <p className="text-white/20 text-xs">Redirecting to your applications…</p>
+            <Button asChild variant="secondary">
+              <Link href="/dashboard/applications">
+                View my applications
+                <Icon name="arrow_forward" size={18} />
+              </Link>
+            </Button>
           </div>
-        </div>
+        </main>
+        <Footer />
       </>
     );
   }
@@ -119,140 +185,220 @@ export function ApplyPageContent() {
   return (
     <>
       <Navbar />
-      <main className="min-h-screen bg-[#0a0a0f] pt-24 pb-20 px-6">
-        <div className="max-w-2xl mx-auto">
-
-          {/* Back */}
-          <Link
-            href={`/jobs/${jobId}`}
-            className="inline-flex items-center gap-2 text-white/30 hover:text-white text-sm mb-10 transition-colors"
+      <main className="bg-bg min-h-screen flex-1">
+        <div className="max-w-[1024px] mx-auto px-16 lg:px-24 py-32">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-8 text-text-muted mb-24"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Job
-          </Link>
-
-          {/* Job context */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-5 mb-6 flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-[#e8ff47]/10 flex items-center justify-center shrink-0">
-              <FileText className="w-5 h-5 text-[#e8ff47]" />
-            </div>
-            <div>
-              <p className="text-white/30 text-xs mb-0.5">Applying for</p>
-              <p className="text-white font-bold">{job.title}</p>
-              <p className="text-white/30 text-xs capitalize">{job.job_type?.replace("-", " ")}</p>
-            </div>
-          </div>
-
-          <h1 className="text-2xl font-black text-white tracking-tight font-display mb-1">
-            Complete your application
-          </h1>
-          <p className="text-white/40 text-sm mb-8">
-            Choose a resume and tell the employer why you&apos;re a great fit.
-          </p>
-
-          <form onSubmit={handleSubmit} className="space-y-6">
-
-            {/* Resume selection */}
-            <div>
-              <label className="block text-white/40 text-xs font-semibold uppercase tracking-widest mb-3">
-                Select Resume
-              </label>
-
-              {resumes.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center">
-                  <Upload className="w-8 h-8 text-white/20 mx-auto mb-3" />
-                  <p className="text-white/40 text-sm mb-4">No resumes uploaded yet</p>
-                  <Link
-                    href="/dashboard/job-seeker/profile"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 border border-white/20 text-white/60 hover:text-white text-sm font-medium rounded-xl transition-all"
-                  >
-                    Upload a Resume
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {resumes.map((resume) => (
-                    <button
-                      key={resume.resume_id}
-                      type="button"
-                      onClick={() => setSelectedResume(resume.resume_id)}
-                      className={`w-full flex items-center gap-4 px-5 py-4 rounded-xl border text-left transition-all ${
-                        selectedResume === resume.resume_id
-                          ? "border-[#e8ff47]/40 bg-[#e8ff47]/5"
-                          : "border-white/10 bg-white/[0.02] hover:border-white/20"
-                      }`}
-                    >
-                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-                        selectedResume === resume.resume_id ? "bg-[#e8ff47]/15" : "bg-white/5"
-                      }`}>
-                        <FileText className={`w-4 h-4 ${selectedResume === resume.resume_id ? "text-[#e8ff47]" : "text-white/30"}`} />
-                      </div>
-                      <div>
-                        <p className={`text-sm font-semibold ${selectedResume === resume.resume_id ? "text-white" : "text-white/60"}`}>
-                          Resume
-                        </p>
-                        <p className="text-white/30 text-xs">
-                          Uploaded {new Date(resume.uploaded_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                      {selectedResume === resume.resume_id && (
-                        <div className="ml-auto w-5 h-5 rounded-full bg-[#e8ff47] flex items-center justify-center">
-                          <svg className="w-3 h-3 text-[#0a0a0f]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
-                        </div>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Cover letter */}
-            <div>
-              <label className="block text-white/40 text-xs font-semibold uppercase tracking-widest mb-3">
-                Cover Letter
-              </label>
-              <textarea
-                value={coverLetter}
-                onChange={(e) => setCoverLetter(e.target.value)}
-                placeholder="Tell the employer why you're a great fit for this role. What excites you about this position? What relevant experience do you bring?"
-                required
-                rows={7}
-                className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-5 py-4 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-white/25 transition-all resize-none leading-relaxed"
-              />
-              <p className="text-white/20 text-xs mt-2">
-                {coverLetter.length} characters
-              </p>
-            </div>
-
-            {/* Error */}
-            {error && (
-              <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-                {error}
-              </div>
-            )}
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={submitting || resumes.length === 0}
-              className="group w-full flex items-center justify-center gap-2 px-6 py-4 bg-[#e8ff47] text-[#0a0a0f] font-black rounded-xl hover:bg-[#d4eb3a] disabled:opacity-40 disabled:cursor-not-allowed transition-all text-sm"
+            <Link
+              href={`/jobs/${jobId}`}
+              className="inline-flex items-center gap-4 font-label text-label-md hover:text-primary transition-colors duration-150 ease-out"
             >
-              {submitting ? (
-                <span className="flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-full border-2 border-[#0a0a0f]/30 border-t-[#0a0a0f] animate-spin" />
-                  Submitting…
+              <Icon name="arrow_back" size={16} />
+              Back to job
+            </Link>
+          </nav>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start">
+            <div className="lg:col-span-8 flex flex-col gap-24">
+              <div className="flex flex-col gap-8">
+                <h1 className="font-headline text-headline-lg-mobile md:text-headline-md text-text">
+                  Complete your application
+                </h1>
+                <p className="font-body text-body-md text-text-muted">
+                  Choose a resume and tell the employer why you&apos;re a great
+                  fit.
+                </p>
+              </div>
+
+              <form
+                onSubmit={handleSubmit}
+                className="bg-surface border border-border rounded-card p-24 shadow-sm flex flex-col gap-24"
+              >
+                {/* Resume selection */}
+                <fieldset className="flex flex-col gap-8">
+                  <legend className="font-label text-label-lg text-text mb-4">
+                    Select resume
+                  </legend>
+
+                  {resumes.length === 0 ? (
+                    <div className="rounded-card border border-dashed border-border bg-surface-subtle p-24 text-center flex flex-col items-center gap-12">
+                      <Icon
+                        name="upload_file"
+                        size={28}
+                        className="text-text-muted"
+                      />
+                      <div className="flex flex-col gap-4">
+                        <p className="font-title text-title-md text-text">
+                          No resumes uploaded yet
+                        </p>
+                        <p className="font-body text-body-md text-text-muted">
+                          Upload a resume to send this application.
+                        </p>
+                      </div>
+                      <Button asChild variant="secondary">
+                        <Link href="/dashboard/job-seeker/profile">
+                          Upload a resume
+                        </Link>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-8">
+                      {resumes.map((resume) => {
+                        const checked = selectedResume === resume.resume_id;
+                        return (
+                          <label
+                            key={resume.resume_id}
+                            className={cn(
+                              "flex items-center gap-12 min-h-[44px] px-16 py-12 rounded-control border cursor-pointer transition-colors duration-150 ease-out focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-surface",
+                              checked
+                                ? "border-primary bg-primary-subtle"
+                                : "border-border bg-surface hover:border-primary"
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name="selected-resume"
+                              value={resume.resume_id}
+                              checked={checked}
+                              onChange={() => setSelectedResume(resume.resume_id)}
+                              className="sr-only"
+                            />
+                            <Icon
+                              name="description"
+                              size={20}
+                              className={cn(
+                                "shrink-0",
+                                checked
+                                  ? "text-on-primary-subtle"
+                                  : "text-text-muted"
+                              )}
+                            />
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <span className="font-label text-label-lg text-text truncate">
+                                {resume.file_path?.split("/").pop() || "Resume"}
+                              </span>
+                              <span className="font-body text-body-sm text-text-muted">
+                                Uploaded {formatDate(resume.uploaded_at)}
+                              </span>
+                            </span>
+                            {checked && (
+                              <Icon
+                                name="check_circle"
+                                size={20}
+                                className="text-on-primary-subtle shrink-0"
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </fieldset>
+
+                {/* Cover letter */}
+                <div className="flex flex-col gap-8 pt-16 border-t border-border">
+                  <label
+                    htmlFor="apply-cover-letter"
+                    className="font-label text-label-lg text-text"
+                  >
+                    Cover letter
+                  </label>
+                  <Textarea
+                    id="apply-cover-letter"
+                    value={coverLetter}
+                    onChange={(e) => setCoverLetter(e.target.value)}
+                    placeholder="Share why you're a strong fit for this role."
+                    rows={7}
+                    required
+                    className="w-full"
+                  />
+                  <p className="font-body text-body-xs text-text-muted tabular-nums">
+                    {coverLetter.length} characters
+                  </p>
+                </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-8 rounded-control border border-danger/30 bg-danger-subtle p-12 font-body text-body-md text-on-danger-subtle"
+                  >
+                    <Icon name="error" size={20} className="shrink-0 mt-1" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <Button
+                  type="submit"
+                  disabled={submitting || resumes.length === 0}
+                  className="w-full"
+                >
+                  {submitting ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="w-[16px] h-[16px] rounded-full border-2 border-primary-foreground border-t-transparent animate-spin"
+                      />
+                      Sending application…
+                    </>
+                  ) : (
+                    <>
+                      Send application
+                      <Icon name="arrow_forward" size={18} />
+                    </>
+                  )}
+                </Button>
+              </form>
+            </div>
+
+            {/* Job context */}
+            <aside className="lg:col-span-4 lg:sticky lg:top-24 bg-surface border border-border rounded-card p-24 shadow-sm flex flex-col gap-16">
+              <span className="font-label text-label-md text-text-muted">
+                Applying for
+              </span>
+              <div className="flex items-start gap-12">
+                <div
+                  aria-hidden="true"
+                  className="w-[44px] h-[44px] rounded-control bg-primary-subtle text-on-primary-subtle flex items-center justify-center font-headline text-title-md shrink-0"
+                >
+                  {(job.title[0] || "?").toUpperCase()}
+                </div>
+                <div className="min-w-0 flex flex-col gap-4">
+                  <h2 className="font-title text-title-md text-text">
+                    {job.title}
+                  </h2>
+                  <p className="font-body text-body-sm text-text-muted">
+                    {[location, job.category?.name]
+                      .filter(Boolean)
+                      .join(" · ") || "Location not listed"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-8 pt-16 border-t border-border">
+                <Badge variant="primary-subtle">{jobTypeLabel}</Badge>
+                {job.category?.name && (
+                  <Badge variant="subtle">{job.category.name}</Badge>
+                )}
+              </div>
+              <div className="flex items-center justify-between gap-16 pt-16 border-t border-border">
+                <span className="font-label text-label-md text-text-muted">
+                  Compensation
                 </span>
-              ) : (
-                <>
-                  Submit Application
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                </>
-              )}
-            </button>
-          </form>
+                <span className="font-mono text-mono-sm text-text tabular-nums text-right">
+                  {job.salary_range || "Not listed"}
+                </span>
+              </div>
+              <p className="font-label text-label-sm text-text-muted">
+                Posted {formatDate(job.posted_at)}
+              </p>
+            </aside>
+          </div>
         </div>
       </main>
+      <Footer />
     </>
   );
 }
+
+export default ApplyPageContent;

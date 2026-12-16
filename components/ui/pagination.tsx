@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-
 import { cn } from "@/lib/utils";
+import { Icon } from "@/components/ui/icon";
 
 interface PaginationProps {
   page: number;
@@ -25,105 +23,83 @@ export function Pagination({
     onPageChange(p);
   };
 
+  const pageButton = (p: number) => (
+    <button
+      key={p}
+      type="button"
+      onClick={() => goTo(p)}
+      aria-label={`Page ${p}`}
+      aria-current={p === page ? "page" : undefined}
+      className={cn(
+        "flex items-center justify-center min-w-[44px] min-h-[44px] px-8 rounded-control font-label text-label-lg transition-colors duration-150 ease-out",
+        p === page
+          ? "bg-primary text-primary-foreground"
+          : "text-text-muted hover:text-text hover:bg-surface-subtle"
+      )}
+    >
+      {p}
+    </button>
+  );
+
   return (
     <nav
-      className={cn("flex items-center justify-center gap-1", className)}
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-16 pt-24 border-t border-border",
+        className
+      )}
       aria-label="Pagination"
     >
       <button
+        type="button"
         onClick={() => goTo(page - 1)}
         disabled={page === 1}
         aria-label="Previous page"
         className={cn(
-          "flex items-center gap-2 px-4 py-2 rounded-control border text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none",
-          page === 1 ? "border-border text-text-muted" : "border-border text-text hover:bg-primary hover:text-primary-foreground"
+          "inline-flex items-center justify-center gap-8 min-h-[44px] px-16 rounded-control border border-border font-label text-label-lg transition-colors duration-150 ease-out disabled:opacity-50 disabled:pointer-events-none",
+          page === 1
+            ? "text-text-muted"
+            : "text-text hover:border-primary hover:text-primary"
         )}
       >
-        <ChevronLeft className="w-4 h-4" /> Previous
+        <Icon name="chevron_left" size={18} /> Previous
       </button>
 
-      {pageCount <= 7 ? (
-        Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
-          <button
-            key={p}
-            onClick={() => goTo(p)}
-            aria-label={`Page ${p}`}
-            className={cn(
-              "flex w-8 items-center justify-center py-2 rounded-control text-sm font-medium transition-colors",
-              p === page
-                ? "bg-primary text-primary-foreground"
-                : "text-text-muted hover:text-text hover:bg-muted"
+      <div className="flex items-center gap-4">
+        {pageCount <= 7 ? (
+          Array.from({ length: pageCount }, (_, i) => pageButton(i + 1))
+        ) : (
+          <>
+            {pageButton(1)}
+            {page > 3 && <span className="px-4 text-text-muted">…</span>}
+            {Array.from({ length: Math.min(3, pageCount - 2) }, (_, i) =>
+              Math.max(2, page - 1 + i)
+            )
+              .filter((p, i, arr) => arr.indexOf(p) === i)
+              .sort((a, b) => a - b)
+              .map((p) =>
+                p >= 2 && p <= pageCount - 1 ? pageButton(p) : null
+              )}
+            {page < pageCount - 2 && (
+              <span className="px-4 text-text-muted">…</span>
             )}
-          >
-            {p}
-          </button>
-        ))
-      ) : (
-        <>
-          <button
-            onClick={() => goTo(1)}
-            className={cn(
-              "flex w-8 items-center justify-center py-2 rounded-control text-sm font-medium transition-colors",
-              page === 1
-                ? "bg-primary text-primary-foreground"
-                : "text-text-muted hover:text-text hover:bg-muted"
-            )}
-          >
-            1
-          </button>
-          {page > 3 && (
-            <span className="px-2 py-2 text-text-muted text-sm">...</span>
-          )}
-          {Array.from(
-            { length: Math.min(3, pageCount - 2) },
-            (_, i) => Math.max(2, page - 1 + i)
-          )
-            .filter((p, i, arr) => arr.indexOf(p) === i)
-            .sort((a, b) => a - b)
-            .map((p) => {
-              if (p < 2 || p > pageCount - 1) return null;
-              return (
-                <button
-                  key={p}
-                  onClick={() => goTo(p)}
-                  className={cn(
-                    "flex w-8 items-center justify-center py-2 rounded-control text-sm font-medium transition-colors",
-                    p === page
-                      ? "bg-primary text-primary-foreground"
-                      : "text-text-muted hover:text-text hover:bg-muted"
-                  )}
-                >
-                  {p}
-                </button>
-              );
-            })}
-          {page < pageCount - 2 && (
-            <span className="px-2 py-2 text-text-muted text-sm">...</span>
-          )}
-          <button
-            onClick={() => goTo(pageCount)}
-            className={cn(
-              "flex w-8 items-center justify-center py-2 rounded-control text-sm font-medium transition-colors",
-              page === pageCount
-                ? "bg-primary text-primary-foreground"
-                : "text-text-muted hover:text-text hover:bg-muted"
-            )}
-          >
-            {pageCount}
-          </button>
-        </>
-      )}
+            {pageButton(pageCount)}
+          </>
+        )}
+      </div>
 
       <button
+        type="button"
         onClick={() => goTo(page + 1)}
         disabled={page === pageCount}
         aria-label="Next page"
         className={cn(
-          "flex items-center gap-2 px-4 py-2 rounded-control border text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none",
-          page === pageCount ? "border-border text-text-muted" : "border-border text-text hover:bg-primary hover:text-primary-foreground"
+          "inline-flex items-center justify-center gap-8 min-h-[44px] px-16 rounded-control border border-border font-label text-label-lg transition-colors duration-150 ease-out disabled:opacity-50 disabled:pointer-events-none",
+          page === pageCount
+            ? "text-text-muted"
+            : "text-text hover:border-primary hover:text-primary"
         )}
       >
-        Next <ChevronRight className="w-4 h-4" />
+        Next <Icon name="chevron_right" size={18} />
       </button>
     </nav>
   );

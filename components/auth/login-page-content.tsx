@@ -4,10 +4,12 @@ import type React from "react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { AuthService } from "@/lib/services/auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export function LoginPageContent() {
   const router = useRouter();
@@ -44,12 +46,16 @@ export function LoginPageContent() {
   };
 
   return (
-    <div className="bg-bg min-h-screen grid grid-cols-1 lg:grid-cols-12">
-      {/* Left — form */}
-      <main className="lg:col-span-6 flex flex-col justify-between p-32 sm:p-48 lg:p-48 bg-surface dark:bg-dark-surface">
+    <div className="bg-bg dark:bg-dark-background min-h-screen grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Column: Sign In Form */}
+      <main className="lg:col-span-6 flex flex-col justify-between p-24 sm:p-32 lg:p-64 bg-surface dark:bg-dark-surface">
         {/* Top Bar */}
         <div className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded" aria-label="Anywork home">
+          <Link
+            href="/"
+            className="flex items-center gap-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
+            aria-label="Anywork home"
+          >
             <svg
               width="28"
               height="28"
@@ -57,7 +63,7 @@ export function LoginPageContent() {
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
               aria-hidden="true"
-              className="text-primary dark:text-primary shrink-0"
+              className="text-primary dark:text-dark-primary shrink-0"
             >
               <path
                 d="M7 26L16 6L25 26"
@@ -65,7 +71,7 @@ export function LoginPageContent() {
                 strokeWidth="3.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-              ></path>
+              />
               <line
                 x1="10.5"
                 y1="19"
@@ -74,29 +80,21 @@ export function LoginPageContent() {
                 stroke="currentColor"
                 strokeWidth="2.6"
                 strokeLinecap="round"
-              ></line>
-              <circle cx="10.5" cy="19" r="2.6" className="fill-accent"></circle>
-              <circle cx="21.5" cy="19" r="2.6" fill="currentColor"></circle>
+              />
+              <circle cx="10.5" cy="19" r="2.6" className="fill-accent" />
+              <circle cx="21.5" cy="19" r="2.6" fill="currentColor" />
             </svg>
-            <span className="font-display text-title-lg text-text tracking-tight">
+            <span className="font-headline text-title-lg text-text tracking-tight">
               Anywork
             </span>
           </Link>
-          <button
-            id="theme-toggle"
-            type="button"
-            aria-label="Toggle dark mode"
-            className="inline-flex items-center justify-center w-[44px] h-[44px] rounded text-text-muted dark:text-dark-muted hover:bg-surface-subtle dark:hover:bg-dark-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-150 ease-out"
-          >
-            <Icon name="dark_mode" size="20px" className="dark:hidden" />
-            <Icon name="light_mode" size="20px" className="hidden dark:inline-block" />
-          </button>
+          <ThemeToggle />
         </div>
 
         {/* Centered Form */}
-        <div className="w-full max-w-md mx-auto my-48 flex flex-col gap-32">
-          <div className="flex flex-col gap-2">
-            <h1 className="font-display text-headline-lg-mobile md:text-headline-md text-text">
+        <div className="w-full max-w-md mx-auto my-64 flex flex-col gap-24">
+          <div className="flex flex-col gap-4">
+            <h1 className="font-headline text-headline-lg-mobile md:text-headline-md text-text">
               Welcome back
             </h1>
             <p className="font-body text-body-md text-text-muted">
@@ -104,38 +102,50 @@ export function LoginPageContent() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-32" noValidate>
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-16"
+            noValidate
+          >
             {/* Email */}
-            <label className="flex flex-col gap-2">
-              <span className="font-text font-semibold text-sm text-text">
+            <label className="flex flex-col gap-4">
+              <span className="font-label text-label-lg text-text">
                 Email address
               </span>
               <div className="relative flex items-center">
-                <Icon name="mail" className="absolute left-4 text-text-muted text-[20px] pointer-events-none" />
+                <Icon
+                  name="mail"
+                  size={20}
+                  className="absolute left-16 text-text-muted pointer-events-none"
+                />
                 <Input
                   type="email"
                   autoComplete="email"
-                  placeholder="chidi@example.com"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="pl-12"
+                  className="pl-[42px]"
                 />
               </div>
             </label>
 
             {/* Password with Reveal Toggle */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label htmlFor="login-password" className="font-text font-semibold text-sm text-text">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-8">
+                <label
+                  htmlFor="login-password"
+                  className="font-label text-label-lg text-text"
+                >
                   Password
                 </label>
-                <Link href="#forgot" className="font-text font-sm text-primary hover:underline">
-                  Forgot password?
-                </Link>
               </div>
               <div className="relative flex items-center">
-                <Icon name="lock" className="absolute left-4 text-text-muted text-[20px] pointer-events-none" />
+                <Icon
+                  name="lock"
+                  size={20}
+                  className="absolute left-16 text-text-muted pointer-events-none"
+                />
                 <Input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
@@ -144,68 +154,91 @@ export function LoginPageContent() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="pr-40"
+                  className="pl-[42px] pr-48"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label="Show password"
-                  className="absolute right-1 inline-flex items-center justify-center w-9 h-9 rounded text-text-muted hover:text-text"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 inline-flex items-center justify-center w-[44px] h-[44px] rounded-control text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 ease-out"
                 >
-                  <Icon name={showPassword ? "visibility_off" : "visibility"} size="20px" />
+                  <Icon
+                    name={showPassword ? "visibility_off" : "visibility"}
+                    size={20}
+                  />
                 </button>
               </div>
             </div>
 
-            <button
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-8 rounded-control border border-danger/30 bg-danger-subtle p-12 font-body text-body-md text-on-danger-subtle"
+              >
+                <Icon name="error" size={20} className="shrink-0 mt-1" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <Button
               type="submit"
               disabled={loading}
-              className="mt-16 w-full inline-flex items-center justify-center min-h-[44px] px-24 py-2 rounded bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors duration-150 ease-out"
+              className="mt-8 w-full"
             >
               {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="w-4 h-4 rounded-full border-2 border-primary-foreground border-t-primary-foreground/30 animate-spin" />
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="w-[16px] h-[16px] rounded-full border-2 border-primary-foreground border-t-transparent animate-spin"
+                  />
                   Signing in…
-                </span>
+                </>
               ) : (
-                <span>Sign in</span>
+                "Sign in"
               )}
-            </button>
+            </Button>
           </form>
 
           <p className="font-body text-body-md text-text-muted text-center">
             New to Anywork?{" "}
-            <Link href="/register" className="font-text font-medium text-primary hover:underline">
+            <Link
+              href="/register"
+              className="font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+            >
               Create an account
             </Link>
           </p>
-
-          <p className="font-label text-label-sm text-text-muted">
-            © {new Date().getFullYear()} Anywork. All rights reserved.
-          </p>
         </div>
+
+        <p className="font-label text-label-sm text-text-muted">
+          © {new Date().getFullYear()} Anywork. All rights reserved.
+        </p>
       </main>
 
-      {/* Right — Deep Teal Brand Panel (hidden on mobile) */}
-      <aside className="hidden lg:flex lg:col-span-6 bg-primary dark:bg-bg p-48 flex-col justify-between relative overflow-hidden">
-        <div className="flex flex-col gap-32 max-w-lg z-10">
-          <span className="inline-flex self-start items-center px-16 py-2 rounded-full bg-accent text-accent-foreground font-text font-sm">
-            Africa & global remote
+      {/* Right Column: Deep Teal Brand Panel (hidden on mobile) */}
+      <aside className="hidden lg:flex lg:col-span-6 bg-primary dark:bg-dark-background p-64 flex-col justify-between relative overflow-hidden">
+        <div className="flex flex-col gap-16 max-w-lg z-10">
+          <span className="inline-flex self-start items-center px-16 py-4 rounded-full bg-accent text-on-accent font-label text-label-md">
+            Africa &amp; global remote
           </span>
-          <h2 className="font-display text-headline-lg text-text tracking-tight">
+          <h2 className="font-headline text-headline-lg text-primary-foreground dark:text-text text-balance">
             Your next career milestone starts with a clear match.
           </h2>
-          <p className="font-body text-body-lg text-text dark:text-text-muted">
-            Track every application in real time, share verified resumes, and connect directly with hiring teams.
+          <p className="font-body text-body-lg text-primary-foreground/90 dark:text-text-muted text-pretty">
+            Track every application in real time, share verified resumes, and
+            connect directly with hiring teams.
           </p>
         </div>
 
-        <div className="rounded-card overflow-hidden border border-white/10 shadow-lg max-w-lg z-10">
-          <img
-            src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&q=80"
+        <div className="rounded-lg overflow-hidden border border-primary-foreground/20 dark:border-border shadow-lg max-w-lg z-10">
+          <Image
+            src="/images/auth-team.jpg"
             alt="Tech professionals collaborating at a modern desk"
+            width={800}
+            height={600}
             className="w-full h-72 object-cover"
-            loading="lazy"
+            priority
           />
         </div>
       </aside>
