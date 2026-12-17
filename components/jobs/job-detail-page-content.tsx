@@ -7,6 +7,8 @@ import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { JobService } from "@/lib/services/job";
 import { JobSeekerService } from "@/lib/services/job-seeker";
+import { EmployerService } from "@/lib/services/employer";
+import { AuthService } from "@/lib/services/auth";
 import type { Job, Resume, Application } from "@/lib/types/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -80,7 +82,20 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
     setLoading(true);
     setError(null);
     try {
-      const jobRes = await JobService.getJobById(jobId);
+      let jobRes: Job;
+      try {
+        jobRes = await JobService.getJobById(jobId);
+      } catch (publicError) {
+        const currentUser = AuthService.getCurrentUser();
+        if (currentUser?.role !== "employer") throw publicError;
+        const ownedJob = await EmployerService.getJobById(jobId).catch(
+          () => null
+        );
+        if (!ownedJob || ownedJob.employer !== currentUser.user_id) {
+          throw publicError;
+        }
+        jobRes = ownedJob;
+      }
       setJob(jobRes);
       if (jobRes.employer) {
         const emp = await getCachedEmployer(jobRes.employer);
@@ -258,7 +273,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
               <div className="flex flex-wrap items-center justify-between gap-8">
                 <span className="inline-flex items-center gap-8">
                   {isClosed ? (
-                    <Badge variant="danger-subtle">Applications closed</Badge>
+                    <Badge variant="danger-subtle">Closed</Badge>
                   ) : closingSoon ? (
                     <Badge variant="warning-subtle">Closing soon</Badge>
                   ) : (

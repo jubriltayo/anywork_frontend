@@ -305,14 +305,12 @@ export function EmployerJobsPageContent() {
                                 >
                                   Edit
                                 </Link>
-                                {status !== "closed" && (
-                                  <Link
-                                    href={`/jobs/${job.job_id}`}
-                                    className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
-                                  >
-                                    View public listing
-                                  </Link>
-                                )}
+                                <Link
+                                  href={`/jobs/${job.job_id}`}
+                                  className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
+                                >
+                                  View
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(job.job_id)}
@@ -372,14 +370,12 @@ export function EmployerJobsPageContent() {
                           >
                             Edit
                           </Link>
-                          {status !== "closed" && (
-                            <Link
-                              href={`/jobs/${job.job_id}`}
-                              className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle transition-colors duration-150 ease-out"
-                            >
-                              View public listing
-                            </Link>
-                          )}
+                          <Link
+                            href={`/jobs/${job.job_id}`}
+                            className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle transition-colors duration-150 ease-out"
+                          >
+                            View
+                          </Link>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(job.job_id)}
