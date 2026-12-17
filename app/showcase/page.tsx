@@ -16,7 +16,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
 import { Stepper } from "@/components/ui/stepper";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { Combobox } from "@/components/ui/combobox";
 import { FileUpload } from "@/components/ui/file-upload";
 import { Modal, ModalHeader, ModalFooter } from "@/components/ui/modal";

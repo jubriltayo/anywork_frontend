@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Navbar } from "@/components/layout/navbar";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import { EmployerService } from "@/lib/services/employer";
 import type { JobSeeker, Employer } from "@/lib/types/api";
 import { EmployerDashboardContent } from "@/components/employer/employer-dashboard-content";
 import { JobSeekerDashboardContent } from "@/components/job-seeker/job-seeker-dashboard-content";
-import { BarChart3 } from "lucide-react";
-import Link from "next/link";
+import { AppShell } from "@/components/layout/app-shell";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import Link from "next/link";
 
 export function DashboardContent() {
   const { user, requireAuth } = useAuth();
@@ -39,41 +42,66 @@ export function DashboardContent() {
     loadDashboardData();
   }, [requireAuth, loadDashboardData]);
 
-  if (loading) {
+  if (loading || !user) {
+    return (
+      <AppShell role={user?.role === "employer" ? "employer" : "job_seeker"}>
+        <div role="status" aria-live="polite" className="flex flex-col gap-32">
+          <div className="flex flex-col gap-8">
+            <Skeleton className="h-[38px] w-[260px] max-w-full" />
+            <Skeleton className="h-[22px] w-[420px] max-w-full" />
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[124px] rounded-lg" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-24">
+            <Skeleton className="lg:col-span-8 h-[320px] rounded-lg" />
+            <Skeleton className="lg:col-span-4 h-[320px] rounded-lg" />
+          </div>
+          <span className="sr-only">Loading your dashboard…</span>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (user.role === "admin") {
     return (
       <>
         <Navbar />
-        <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
-          <div className="flex flex-col items-center gap-4">
-            <div className="w-8 h-8 rounded-full border-2 border-[#e8ff47]/30 border-t-[#e8ff47] animate-spin" />
-            <p className="text-white/30 text-sm">Loading…</p>
+        <main className="flex-1 bg-bg px-16 py-48 lg:px-24">
+          <div className="mx-auto flex max-w-[560px] flex-col items-center rounded-card border border-border bg-surface p-32 text-center shadow-soft">
+            <div className="mb-16 flex h-[56px] w-[56px] items-center justify-center rounded-full bg-primary-subtle text-on-primary-subtle">
+              <Icon name="bar_chart" size={28} />
+            </div>
+            <h1 className="font-headline text-headline-sm text-text">
+              Admin dashboard
+            </h1>
+            <p className="mt-8 font-body text-body-md text-text-muted">
+              Administrative tools are not available in this workspace yet.
+            </p>
+            <Button asChild className="mt-24">
+              <Link href="/">Back to Anywork</Link>
+            </Button>
           </div>
-        </div>
+        </main>
+        <Footer />
       </>
     );
   }
 
   return (
     <>
-      <Navbar />
-      <main className="min-h-screen bg-[#0a0a0f] pt-24 pb-20 px-6">
-        <div className="max-w-7xl mx-auto">
-          {user?.role === "job_seeker" && <JobSeekerDashboardContent />}
-          {user?.role === "employer" && <EmployerDashboardContent />}
-          {user?.role === "admin" && (
-            <div className="flex flex-col items-center justify-center min-h-[50vh] text-center">
-              <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-                <BarChart3 className="w-8 h-8 text-white/20" />
-              </div>
-              <h2 className="text-white text-2xl font-black font-display mb-2">Admin Dashboard</h2>
-              <p className="text-white/40 mb-6">Administrative features coming soon.</p>
-              <Button asChild>
-                <Link href="/admin">Go to Admin Panel</Link>
-              </Button>
-            </div>
-          )}
-        </div>
-      </main>
+      {user.role === "job_seeker" && (
+        <JobSeekerDashboardContent
+          initialProfile={profile as JobSeeker | null}
+        />
+      )}
+      {user.role === "employer" && (
+        <EmployerDashboardContent initialProfile={profile as Employer | null} />
+      )}
     </>
   );
 }
+
+export default DashboardContent;

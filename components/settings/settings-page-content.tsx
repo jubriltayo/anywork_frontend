@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useTheme } from "@/lib/theme-provider";
@@ -9,19 +8,41 @@ import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Modal, ModalHeader, ModalFooter } from "@/components/ui/modal";
 import { Icon } from "@/components/ui/icon";
-import { cn } from "@/lib/utils";
+import { AppShell } from "@/components/layout/app-shell";
+import { cn, formatDate } from "@/lib/utils";
+
+const THEME_OPTIONS = [
+  { value: "light", label: "Light", icon: "light_mode" },
+  { value: "dark", label: "Dark", icon: "dark_mode" },
+  { value: "system", label: "System", icon: "settings" },
+] as const;
 
 export default function SettingsPage() {
   const { user, logout } = useAuth();
   const router = useRouter();
-  const { theme, resolved, setTheme, toggleTheme } = useTheme();
+  const { theme, resolved, setTheme } = useTheme();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmValue, setConfirmValue] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [error, setError] = useState("");
+
+  const role = user?.role === "employer" ? "employer" : "job_seeker";
+  const roleLabel =
+    user?.role === "employer"
+      ? "Employer"
+      : user?.role === "job_seeker"
+        ? "Job seeker"
+        : user?.role
+          ? user.role.replace("_", " ")
+          : "Account";
+
+  const openDeleteDialog = () => {
+    setConfirmValue("");
+    setError("");
+    setConfirmDelete(true);
+  };
 
   const handleDeleteAccount = async () => {
     if (confirmValue !== "DELETE") {
@@ -29,145 +50,218 @@ export default function SettingsPage() {
       return;
     }
     setDeletingAccount(true);
+    setError("");
     try {
       await apiClient.delete("/users/delete-account/");
       logout();
       router.push("/");
     } catch (err) {
       setDeletingAccount(false);
-      setError(err instanceof Error ? err.message : "Failed to delete account");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "We couldn't delete your account. Try again."
+      );
     }
   };
 
   return (
-    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-      <div className="max-w-2xl mx-auto">
-        <div className="mb-48">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 font-body text-body-sm text-text-muted hover:text-primary transition-colors duration-150 ease-out"
-          >
-            <Icon name="arrow_back" size="18px" /> Back to dashboard
-          </Link>
-          <h1 className="font-display text-2xl font-bold text-text tracking-tight mt-4">
-            Settings
+    <AppShell role={role}>
+      <div className="mx-auto flex max-w-3xl flex-col gap-24">
+        <div className="flex flex-col gap-4">
+          <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+            Account settings
           </h1>
+          <p className="font-body text-body-md text-text-muted">
+            Review the account you signed in with, choose how Anywork looks,
+            and manage your account.
+          </p>
         </div>
 
-        <ConfirmDialog
-          open={confirmDelete}
-          onOpenChange={setConfirmDelete}
-          title="Delete your account?"
-          description={
-            "This permanently removes your profile, applications, and resumes. This action cannot be undone."
-          }
-          confirmLabel="Delete account"
-          cancelLabel="Cancel"
-          onConfirm={handleDeleteAccount}
-          danger
-        />
+        <section
+          aria-labelledby="account-heading"
+          className="rounded-lg border border-border bg-surface p-24 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-8 mb-24">
+            <h2
+              id="account-heading"
+              className="font-title text-title-lg text-text"
+            >
+              Account
+            </h2>
+            <Badge variant="primary-subtle" className="capitalize">
+              {roleLabel}
+            </Badge>
+          </div>
 
-        <section className="rounded-card border border-border bg-surface shadow-soft p-32 mb-32">
-          <h2 className="font-display font-bold text-lg text-text mb-24">
-            Account
-          </h2>
-          <div className="space-y-32">
+          <div className="flex flex-col gap-20">
             <div>
-              <label className="font-text font-sm text-text block mb-2">
+              <label
+                htmlFor="account-email"
+                className="mb-8 block font-label text-label-lg text-text"
+              >
                 Email address
               </label>
               <Input
+                id="account-email"
                 type="email"
                 value={user?.email ?? ""}
                 readOnly
-                className="w-full bg-muted/50"
+                aria-describedby="account-email-help"
+                className="bg-surface-subtle text-text-muted"
               />
-              <p className="font-body text-body-xs text-text-muted mt-1">
-                Email cannot be changed from here.
+              <p
+                id="account-email-help"
+                className="mt-8 font-body text-body-sm text-text-muted"
+              >
+                This is the email you sign in with. It can&apos;t be changed
+                here.
               </p>
             </div>
-            <div className="flex items-center gap-4">
-              <Badge variant="default" className="text-[11px] uppercase tracking-wider">
-                {user?.role ? user.role.replace("_", " ") : "User"}
-              </Badge>
-              <span className="font-body text-body-sm text-text-muted">
+            {user?.created_at && (
+              <p className="font-body text-body-sm text-text-muted">
                 Member since{" "}
-                <time>{user?.created_at ? new Date(user.created_at).toLocaleDateString() : "—"}</time>
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-card border border-border bg-surface shadow-soft p-32 mb-32">
-          <div className="flex items-center justify-between mb-24">
-            <h2 className="font-display font-bold text-lg text-text">
-              Appearance
-            </h2>
-            <Badge variant="default" className="text-[11px] uppercase tracking-wider">
-              System: {resolved}
-            </Badge>
-          </div>
-          <div className="space-y-16">
-            {[
-              { value: "light", label: "Light", icon: "light_mode" },
-              { value: "dark", label: "Dark", icon: "dark_mode" },
-              { value: "system", label: "System", icon: "settings" },
-            ].map(({ value, label, icon }) => (
-              <button
-                key={value}
-                onClick={() => setTheme(value as "light" | "dark" | "system")}
-                className={cn(
-                  "flex w-full items-center justify-between gap-4 px-4 py-3 rounded-lg border transition-colors duration-150 ease-out",
-                  theme === value
-                    ? "bg-primary/5 border-primary text-primary"
-                    : "border-border text-text-muted hover:bg-surface-subtle hover:text-text"
-                )}
-              >
-                <div className="flex items-center gap-4">
-                  <Icon name={icon} size="20px" />
-                  <span className="font-medium">{label}</span>
-                </div>
-                {theme === value && (
-                  <span className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-[10px]">
-                    ✓
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-card border border-border bg-surface shadow-soft p-32">
-          <div className="flex items-center justify-between mb-24">
-            <h2 className="font-display font-bold text-lg text-text">
-              Danger zone
-            </h2>
-            <Badge variant="destructive" className="text-[11px] uppercase tracking-wider">
-              Irreversible
-            </Badge>
-          </div>
-          <p className="font-body text-body-sm text-text-muted mb-24">
-            Once deleted, your account and all associated data cannot be recovered.
-          </p>
-          <div className="space-y-16">
-            <button
-              onClick={() => {
-                setConfirmDelete(true);
-                setConfirmValue("");
-              }}
-              className="w-full flex items-center gap-4 px-4 py-3 rounded-lg border border-destructive/50 bg-destructive/5 text-destructive font-semibold hover:bg-destructive/10 transition-colors duration-150 ease-out"
-            >
-              <Icon name="delete" size="20px" />
-              Delete account
-            </button>
-            {error && (
-              <div className="rounded-lg border border-danger/20 bg-danger/10 p-3 text-danger text-sm">
-                {error}
-              </div>
+                <time dateTime={user.created_at} className="font-mono text-mono-sm text-text">
+                  {formatDate(user.created_at)}
+                </time>
+              </p>
             )}
           </div>
         </section>
+
+        <section
+          aria-labelledby="appearance-heading"
+          className="rounded-lg border border-border bg-surface p-24 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-8 mb-8">
+            <h2
+              id="appearance-heading"
+              className="font-title text-title-lg text-text"
+            >
+              Appearance
+            </h2>
+            <span className="font-mono text-mono-sm text-text-muted">
+              Showing {resolved}
+            </span>
+          </div>
+          <p className="mb-24 font-body text-body-md text-text-muted">
+            Pick a theme, or match your device setting.
+          </p>
+
+          <div
+            role="radiogroup"
+            aria-labelledby="appearance-heading"
+            className="grid grid-cols-1 gap-12 sm:grid-cols-3"
+          >
+            {THEME_OPTIONS.map(({ value, label, icon }) => {
+              const selected = theme === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setTheme(value)}
+                  className={cn(
+                    "flex min-h-[64px] items-center gap-12 rounded-control border px-16 py-12 text-left transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    selected
+                      ? "border-primary bg-primary-subtle text-on-primary-subtle"
+                      : "border-border bg-surface text-text hover:bg-surface-subtle"
+                  )}
+                >
+                  <Icon name={icon} size={20} />
+                  <span className="flex-1 font-label text-label-lg">
+                    {label}
+                  </span>
+                  {selected && (
+                    <Icon name="check_circle" size={18} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="danger-heading"
+          className="rounded-lg border border-danger/30 bg-surface p-24 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-8 mb-8">
+            <h2
+              id="danger-heading"
+              className="font-title text-title-lg text-text"
+            >
+              Delete account
+            </h2>
+            <Badge variant="danger-subtle">Cannot be undone</Badge>
+          </div>
+          <p className="mb-24 font-body text-body-md text-text-muted">
+            Permanently remove your profile, uploaded resumes, and application
+            history.
+          </p>
+          <Button type="button" variant="danger" onClick={openDeleteDialog}>
+            <Icon name="delete" size={18} />
+            Delete account
+          </Button>
+        </section>
       </div>
-    </main>
+
+      <Modal
+        open={confirmDelete}
+        onOpenChange={(open) => {
+          if (!deletingAccount) setConfirmDelete(open);
+        }}
+        labelledBy="delete-account-title"
+      >
+        <ModalHeader
+          id="delete-account-title"
+          title="Delete your account?"
+          description="This permanently removes your profile, applications, and resumes. This action cannot be undone."
+        />
+        <div className="flex flex-col gap-12 px-24 py-20">
+          <label
+            htmlFor="delete-account-confirm"
+            className="font-label text-label-lg text-text"
+          >
+            Type DELETE to confirm
+          </label>
+          <Input
+            id="delete-account-confirm"
+            type="text"
+            value={confirmValue}
+            onChange={(e) => setConfirmValue(e.target.value)}
+            placeholder="DELETE"
+            autoComplete="off"
+            disabled={deletingAccount}
+          />
+          {error && (
+            <div
+              role="alert"
+              className="rounded-control border border-danger/30 bg-danger-subtle px-16 py-12 font-body text-body-md text-on-danger-subtle"
+            >
+              {error}
+            </div>
+          )}
+        </div>
+        <ModalFooter>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setConfirmDelete(false)}
+            disabled={deletingAccount}
+          >
+            Keep account
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={handleDeleteAccount}
+            disabled={deletingAccount || confirmValue !== "DELETE"}
+          >
+            {deletingAccount ? "Deleting account…" : "Delete account"}
+          </Button>
+        </ModalFooter>
+      </Modal>
+    </AppShell>
   );
 }

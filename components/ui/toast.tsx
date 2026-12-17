@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { X, CheckCircle, AlertCircle, HelpCircle, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Icon } from "@/components/ui/icon";
 
 export type ToastVariant = "default" | "success" | "error" | "warning" | "info";
 
@@ -16,19 +16,19 @@ interface ToastItem {
 }
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
-  default: "bg-surface text-text border border-border",
-  success: "bg-success/10 text-success border border-success/20",
-  error: "bg-danger/10 text-danger border border-danger/20",
-  warning: "bg-warning/10 text-warning border border-warning/20",
-  info: "bg-info/10 text-info border border-info/20",
+  default: "bg-surface text-text border-border",
+  success: "bg-success-subtle text-on-success-subtle border-success/30",
+  error: "bg-danger-subtle text-on-danger-subtle border-danger/30",
+  warning: "bg-warning-subtle text-on-warning-subtle border-warning/30",
+  info: "bg-info-subtle text-on-info-subtle border-info/30",
 };
 
-const VARIANT_ICONS: Record<ToastVariant, React.ElementType> = {
-  default: Info,
-  success: CheckCircle,
-  error: AlertCircle,
-  warning: HelpCircle,
-  info: Info,
+const VARIANT_ICONS: Record<ToastVariant, string> = {
+  default: "info",
+  success: "check_circle",
+  error: "error",
+  warning: "warning",
+  info: "info",
 };
 
 const TOAST_LIMIT = 5;
@@ -146,55 +146,46 @@ interface ToastViewerProps {
 
 function ToastViewer({ toasts, dismiss }: ToastViewerProps) {
   return (
-    <div className="fixed top-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={cn(
-            "pointer-events-auto w-full max-w-sm flex flex-col gap-2",
-            VARIANT_STYLES[t.variant ?? "default"]
-          )}
-        >
-          <div className="flex items-start gap-3 p-4 rounded-card shadow-modal border">
-            <div
-              className={cn(
-                "flex shrink-0 items-center justify-center rounded-full",
-                {
-                  success: "bg-success/10 text-success",
-                  error: "bg-danger/10 text-danger",
-                  warning: "bg-warning/10 text-warning",
-                  info: "bg-info/10 text-info",
-                  default: "bg-surface text-text",
-                }[t.variant ?? "default"]
-              )}
-              style={{ width: 8, height: 8 }}
-            />
+    <div
+      className="fixed top-16 right-16 z-[100] flex flex-col gap-8 pointer-events-none"
+      aria-live="polite"
+    >
+      {toasts.map((t) => {
+        const variant = t.variant ?? "default";
+        return (
+          <div
+            key={t.id}
+            className={cn(
+              "pointer-events-auto w-[min(360px,calc(100vw-32px))] flex items-start gap-12 rounded-card border p-16 shadow-modal",
+              VARIANT_STYLES[variant]
+            )}
+          >
+            <Icon name={VARIANT_ICONS[variant]} size={20} className="mt-2" />
             <div className="flex-1 min-w-0">
               {t.title && (
-                <h3 className="text-text font-semibold text-sm leading-tight">
-                  {t.title}
-                </h3>
+                <p className="font-title text-title-md text-inherit">{t.title}</p>
               )}
               {t.description && (
-                <p className="text-text-muted text-sm mt-0.5 leading-relaxed">
+                <p className="font-body text-body-sm text-inherit opacity-90 mt-2">
                   {t.description}
                 </p>
               )}
+              {t.action}
             </div>
-            <div className="ml-auto shrink-0">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  dismiss(t.id);
-                }}
-                className="rounded-md p-1 text-text-muted hover:text-text hover:bg-muted transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={(e) => {
+                e.stopPropagation();
+                dismiss(t.id);
+              }}
+              className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-control text-inherit hover:bg-text/10 transition-colors duration-150 ease-out"
+            >
+              <Icon name="close" size={18} />
+            </button>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

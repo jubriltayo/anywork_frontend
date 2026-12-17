@@ -120,6 +120,63 @@ export function useApplications(
   };
 }
 
+export function useAllApplications(
+  options: UseApplicationsOptions = {}
+) {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const { jobId, autoFetch = true } = options;
+
+  const fetchApplications = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const filters: Record<string, string> = {};
+      if (jobId) filters.job = jobId;
+
+      const all = await ApplicationService.getAllApplications(filters);
+      setApplications(all);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to fetch applications"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [jobId]);
+
+  useEffect(() => {
+    if (autoFetch) {
+      fetchApplications();
+    }
+  }, [autoFetch, fetchApplications]);
+
+  const deleteApplication = async (applicationId: string) => {
+    try {
+      await ApplicationService.deleteApplication(applicationId);
+      await fetchApplications();
+      return { success: true };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error ? err.message : "Failed to delete application",
+      };
+    }
+  };
+
+  return {
+    applications,
+    loading,
+    error,
+    deleteApplication,
+    refresh: fetchApplications,
+  };
+}
+
 export function useApplication(applicationId: string) {
   const [application, setApplication] = useState<Application | null>(null);
   const [loading, setLoading] = useState(true);

@@ -25,6 +25,7 @@ export function FileUpload({
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) onChange(file);
+    e.target.value = "";
   };
 
   return (

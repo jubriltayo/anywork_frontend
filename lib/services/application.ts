@@ -28,6 +28,27 @@ export class ApplicationService {
     }
   }
 
+  // Walks every page of the existing paginated endpoint so callers can show
+  // accurate totals and status counts across all of the user's applications.
+  static async getAllApplications(
+    filters: {
+      status?: string;
+      job?: string;
+      job_seeker?: string;
+    } = {}
+  ): Promise<Application[]> {
+    const all: Application[] = [];
+    let page = 1;
+    const maxPages = 50;
+    while (page <= maxPages) {
+      const response = await this.getApplications(page, filters);
+      all.push(...(response.results ?? []));
+      if (!response.next) break;
+      page += 1;
+    }
+    return all;
+  }
+
   static async getApplicationById(applicationId: string): Promise<Application> {
     try {
       const application = await apiClient.get<Application>(

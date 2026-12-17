@@ -19,23 +19,30 @@ export function Tooltip({
   content,
   className,
 }: TooltipProps) {
+  const id = React.useId();
   return (
-    <React.Fragment>
-      <span className="relative inline-block" data-tooltip={content}>
-        {children}
-        {open && (
-          <div
-            className={cn(
-              "absolute z-50 mt-1 max-w-xs rounded-card border border-border bg-surface px-3 py-2 text-text text-xs shadow-modal animate-in fade-in zoom-in duration-200 pointer-events-none",
-              className
-            )}
-            style={{ transform: "translateX(-50%)", left: "50%" }}
-          >
-            {content}
-          </div>
-        )}
-      </span>
-    </React.Fragment>
+    <span
+      className="relative inline-flex"
+      onMouseEnter={() => onOpenChange?.(true)}
+      onMouseLeave={() => onOpenChange?.(false)}
+      onFocus={() => onOpenChange?.(true)}
+      onBlur={() => onOpenChange?.(false)}
+      aria-describedby={open ? id : undefined}
+    >
+      {children}
+      {open && (
+        <span
+          id={id}
+          role="tooltip"
+          className={cn(
+            "drawer-enter-right absolute left-1/2 bottom-full z-50 mb-8 -translate-x-1/2 max-w-[240px] whitespace-nowrap rounded-control border border-border bg-surface px-12 py-8 font-label-sm text-label-sm text-text shadow-modal pointer-events-none",
+            className
+          )}
+        >
+          {content}
+        </span>
+      )}
+    </span>
   );
 }
 

@@ -3,10 +3,11 @@
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { Icon } from "@/components/ui/icon";
 
 interface DropdownMenuProps {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange?: (open: boolean) => void;
   align?: "start" | "end";
   children: React.ReactNode;
   className?: string;
@@ -61,7 +62,6 @@ interface DropdownMenuContentProps {
 
 function DropdownMenu({
   open,
-  onOpenChange,
   align = "start",
   children,
   className,
@@ -69,8 +69,9 @@ function DropdownMenu({
   if (!open) return null;
   return (
     <div
+      role="menu"
       className={cn(
-        "absolute z-50 mt-2 w-56 rounded-card border border-border bg-surface shadow-modal p-1",
+        "modal-enter absolute z-50 mt-8 w-[224px] rounded-card border border-border bg-surface shadow-modal p-4",
         align === "end" ? "right-0" : "left-0",
         className
       )}
@@ -88,14 +89,18 @@ function DropdownMenuItem({
 }: DropdownMenuItemProps) {
   return (
     <button
+      type="button"
+      role="menuitem"
       onClick={(e) => {
         e.preventDefault();
         if (!disabled) onSelect?.();
       }}
       disabled={disabled}
       className={cn(
-        "flex w-full cursor-pointer items-center rounded-md px-3 py-2 text-sm text-text transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
-        disabled ? "text-text-muted" : "hover:bg-muted hover:text-text",
+        "flex min-h-[44px] w-full cursor-pointer items-center gap-8 rounded-control px-12 py-8 text-left font-body text-body-md text-text transition-colors duration-150 ease-out",
+        disabled
+          ? "cursor-not-allowed opacity-50"
+          : "hover:bg-surface-subtle hover:text-primary",
         className
       )}
     >
@@ -105,14 +110,7 @@ function DropdownMenuItem({
 }
 
 function DropdownMenuSeparator({ className }: DropdownMenuSeparatorProps) {
-  return (
-    <div
-      className={cn(
-        "mx-1 h-px bg-border my-1",
-        className
-      )}
-    />
-  );
+  return <div role="separator" className={cn("my-4 h-px bg-border", className)} />;
 }
 
 function DropdownMenuCheckboxItem({
@@ -124,21 +122,29 @@ function DropdownMenuCheckboxItem({
 }: DropdownMenuCheckboxItemProps) {
   return (
     <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={checked}
       onClick={(e) => {
         e.preventDefault();
         if (!disabled) onSelect();
       }}
       disabled={disabled}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors disabled:opacity-50",
-        disabled ? "text-text-muted" : "hover:bg-muted hover:text-text",
+        "flex min-h-[44px] w-full cursor-pointer items-center gap-8 rounded-control px-12 py-8 text-left font-body text-body-md text-text transition-colors duration-150 ease-out",
+        disabled ? "cursor-not-allowed opacity-50" : "hover:bg-surface-subtle",
         className
       )}
     >
-      <span className={cn(
-        "shrink-0 rounded-sm flex items-center justify-center w-5 h-5 border border-ring",
-        checked ? "bg-primary" : "bg-transparent"
-      )} />
+      <span
+        className={cn(
+          "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-sm border border-border",
+          checked ? "bg-primary text-primary-foreground" : "bg-surface"
+        )}
+        aria-hidden="true"
+      >
+        {checked && <Icon name="check" size={14} />}
+      </span>
       <span>{children}</span>
     </button>
   );
@@ -153,21 +159,29 @@ function DropdownMenuRadioItem({
 }: DropdownMenuRadioItemProps) {
   return (
     <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={checked}
       onClick={(e) => {
         e.preventDefault();
         if (!disabled) onSelect();
       }}
       disabled={disabled}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors disabled:opacity-50",
-        disabled ? "text-text-muted" : "hover:bg-muted hover:text-text",
+        "flex min-h-[44px] w-full cursor-pointer items-center gap-8 rounded-control px-12 py-8 text-left font-body text-body-md text-text transition-colors duration-150 ease-out",
+        disabled ? "cursor-not-allowed opacity-50" : "hover:bg-surface-subtle",
         className
       )}
     >
-      <span className={cn(
-        "shrink-0 rounded-full w-5 h-5 border border-ring",
-        checked ? "bg-primary" : "bg-transparent"
-      )} />
+      <span
+        className={cn(
+          "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 border-border",
+          checked ? "border-primary" : "bg-surface"
+        )}
+        aria-hidden="true"
+      >
+        {checked && <span className="h-[8px] w-[8px] rounded-full bg-primary" />}
+      </span>
       <span>{children}</span>
     </button>
   );
@@ -177,7 +191,7 @@ function DropdownMenuLabel({ children, className }: DropdownMenuLabelProps) {
   return (
     <span
       className={cn(
-        "px-3 py-1.5 text-xs font-semibold text-text-muted",
+        "block px-12 py-8 font-label text-label-md text-text-muted",
         className
       )}
     >
@@ -187,9 +201,7 @@ function DropdownMenuLabel({ children, className }: DropdownMenuLabelProps) {
 }
 
 function DropdownMenuGroup({ children, className }: DropdownMenuGroupProps) {
-  return (
-    <div className={cn(className)}>{children}</div>
-  );
+  return <div className={cn(className)}>{children}</div>;
 }
 
 function DropdownMenuPortal({ children }: DropdownMenuPortalProps) {
@@ -202,13 +214,9 @@ function DropdownMenuContent({
   children,
 }: DropdownMenuContentProps) {
   return (
-    <DropdownMenu
-      align={align}
-      className={className}
-      children={children}
-      open={true}
-      onOpenChange={() => {}}
-    />
+    <DropdownMenu align={align} className={className} open>
+      {children}
+    </DropdownMenu>
   );
 }
 

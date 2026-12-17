@@ -19,10 +19,18 @@ export function DataTable<T extends Record<string, unknown>>({
 }: DataTableProps<T>) {
   if (loading) {
     return (
-      <div className={cn("rounded-card border border-border bg-surface shadow-soft overflow-hidden", className)}>
-        <div className="p-4 space-y-3">
+      <div
+        className={cn(
+          "overflow-hidden rounded-card border border-border bg-surface shadow-soft",
+          className
+        )}
+      >
+        <div className="space-y-12 p-24">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-card border border-border bg-surface/50" />
+            <div
+              key={i}
+              className="h-[44px] animate-pulse rounded-control bg-surface-subtle"
+            />
           ))}
         </div>
       </div>
@@ -31,10 +39,15 @@ export function DataTable<T extends Record<string, unknown>>({
 
   if (data.length === 0) {
     return (
-      <div className={cn("rounded-card border border-border bg-surface shadow-soft overflow-hidden", className)}>
-        <div className="p-8 text-center">
-          <p className="text-text-muted text-sm">{emptyMessage}</p>
-        </div>
+      <div
+        className={cn(
+          "overflow-hidden rounded-card border border-border bg-surface shadow-soft",
+          className
+        )}
+      >
+        <p className="px-24 py-48 text-center font-body text-body-md text-text-muted">
+          {emptyMessage}
+        </p>
       </div>
     );
   }
@@ -42,7 +55,7 @@ export function DataTable<T extends Record<string, unknown>>({
   return (
     <div
       className={cn(
-        "rounded-card border border-border bg-surface shadow-soft overflow-hidden",
+        "overflow-x-auto rounded-card border border-border bg-surface shadow-soft",
         className
       )}
     >
@@ -52,7 +65,8 @@ export function DataTable<T extends Record<string, unknown>>({
             {columns.map((col) => (
               <th
                 key={String(col.key)}
-                className="px-4 py-3 text-xs font-semibold text-text-muted uppercase tracking-wider border-b border-border bg-surface/50"
+                scope="col"
+                className="whitespace-nowrap border-b border-border bg-surface-subtle/60 px-24 py-12 font-label text-label-md uppercase tracking-wide text-text-muted"
               >
                 {col.label}
               </th>
@@ -61,13 +75,13 @@ export function DataTable<T extends Record<string, unknown>>({
         </thead>
         <tbody className="divide-y divide-border">
           {data.map((row, i) => (
-            <tr key={i} className="hover:bg-surface/50 transition-colors">
+            <tr key={i} className="transition-colors duration-150 ease-out hover:bg-surface-subtle/50">
               {columns.map((col) => (
                 <td
                   key={String(col.key)}
-                  className="px-4 py-3 text-sm text-text border-b border-border"
+                  className="px-24 py-16 font-body text-body-md text-text"
                 >
-                  {String(row[col.key])}
+                  {String(row[col.key] ?? "—")}
                 </td>
               ))}
             </tr>

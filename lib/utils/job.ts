@@ -1,8 +1,18 @@
 export function formatJobType(jobType: string): string {
-  return jobType
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  const labels: Record<string, string> = {
+    "full-time": "Full-time",
+    "part-time": "Part-time",
+    remote: "Remote",
+  };
+  return (
+    labels[jobType] ??
+    jobType
+      .split("-")
+      .map((word, index) =>
+        index === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)
+      )
+      .join("-")
+  );
 }
 
 export function getRelativeTime(dateString: string): string {

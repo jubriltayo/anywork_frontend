@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import type { JobSeeker, Resume, Skill } from "@/lib/types/api";
-import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDate } from "@/lib/utils";
+import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FileUpload } from "@/components/ui/file-upload";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { AppShell } from "@/components/layout/app-shell";
+import { cn, formatDate } from "@/lib/utils";
 
 export function JobSeekerProfilePageContent() {
   const { requireAuth, user } = useAuth();
@@ -28,11 +28,13 @@ export function JobSeekerProfilePageContent() {
   const [profile, setProfile] = useState<JobSeeker | null>(null);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
-  const [activeTab, setActiveTab] = useState<"profile" | "resumes" | "skills">("profile");
+  const [activeTab, setActiveTab] = useState("profile");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!requireAuth() || !user) return;
+    setError(null);
     try {
       const [profileRes, resumesRes, skillsRes] = await Promise.all([
         JobSeekerService.getProfile(user.user_id),
@@ -40,10 +42,12 @@ export function JobSeekerProfilePageContent() {
         JobSeekerService.getSkills(),
       ]);
       setProfile(profileRes);
-      setResumes(resumesRes.results);
-      setSkills(skillsRes.results);
+      setResumes(resumesRes.results ?? []);
+      setSkills(skillsRes.results ?? []);
     } catch (err) {
-      console.error("Failed to load profile data:", err);
+      setError(
+        err instanceof Error ? err.message : "Failed to load your profile"
+      );
     } finally {
       setLoading(false);
     }
@@ -53,73 +57,176 @@ export function JobSeekerProfilePageContent() {
     loadData();
   }, [loadData]);
 
-  if (loading || !profile) {
+  const fullName = profile
+    ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim()
+    : "";
+  const displayName = fullName || user?.email?.split("@")[0] || "Account";
+
+  if (loading) {
     return (
-      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-        <div className="max-w-3xl mx-auto">
-          <div className="flex flex-col items-center justify-center py-48">
-            <div className="w-8 h-8 rounded-full border-2 border-border border-t-primary animate-spin" />
-            <p className="font-body text-body-sm text-text-muted mt-4">Loading profile…</p>
+      <AppShell role="job_seeker">
+        <div role="status" aria-live="polite" className="flex flex-col gap-24">
+          <div className="flex flex-col gap-8">
+            <Skeleton className="h-[38px] w-[240px] max-w-full" />
+            <Skeleton className="h-[22px] w-[380px] max-w-full" />
           </div>
+          <Skeleton className="h-[44px] w-[320px] max-w-full rounded-control" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-24">
+            <Skeleton className="lg:col-span-8 h-[320px] rounded-lg" />
+            <Skeleton className="lg:col-span-4 h-[220px] rounded-lg" />
+          </div>
+          <span className="sr-only">Loading your profile…</span>
         </div>
-      </main>
+      </AppShell>
     );
   }
 
-  const tabs = [
-    { key: "profile", label: "Personal info", icon: "person" },
-    { key: "resumes", label: `Resumes (${resumes.length})`, icon: "assignment" },
-    { key: "skills", label: `Skills (${skills.length})`, icon: "star" },
-  ] as const;
-
-  return (
-    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center gap-4 mb-48">
-          <Link
-            href="/dashboard"
-            className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors duration-150 ease-out"
-          >
-            <Icon name="arrow_back" size="18px" />
-          </Link>
-          <div>
-            <h1 className="font-display text-2xl font-bold text-text tracking-tight">
-              Your profile
+  if (error || !profile) {
+    return (
+      <AppShell role="job_seeker" displayName={displayName}>
+        <div className="flex flex-col gap-24">
+          <div className="flex flex-col gap-4">
+            <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+              Candidate profile
             </h1>
-            <p className="font-body text-body-sm text-text-muted">
-              Manage your info, resumes, and skills
+            <p className="font-body text-body-md text-text-muted">
+              Keep your details, resumes, and skills up to date for hiring
+              teams.
             </p>
           </div>
+          <ErrorState
+            title="Unable to load your profile"
+            description={error ?? "Your profile could not be found."}
+            onRetry={() => {
+              setLoading(true);
+              loadData();
+            }}
+            action={{ label: "Browse open roles", href: "/jobs" }}
+          />
+        </div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell role="job_seeker" displayName={displayName}>
+      <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-4">
+          <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+            Candidate profile
+          </h1>
+          <p className="font-body text-body-md text-text-muted">
+            Keep your details, resumes, and skills up to date for hiring teams.
+          </p>
         </div>
 
-        <div className="flex gap-1 p-1 rounded-card border border-border bg-surface mb-48">
-          {tabs.map(({ key, label, icon: iconName }) => (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 ease-out",
-                activeTab === key
-                  ? "bg-primary text-primary-foreground"
-                  : "text-text-muted hover:text-text hover:bg-surface-subtle"
-              )}
-            >
-              <Icon name={iconName} size="18px" />
-              <span className="hidden sm:block">{label}</span>
-            </button>
-          ))}
-        </div>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList aria-label="Profile sections" className="max-w-full overflow-x-auto">
+            <TabsTrigger value="profile">
+              <Icon name="person" size={18} />
+              Personal info
+            </TabsTrigger>
+            <TabsTrigger value="resumes">
+              <Icon name="description" size={18} />
+              Resumes ({resumes.length})
+            </TabsTrigger>
+            <TabsTrigger value="skills">
+              <Icon name="star" size={18} />
+              Skills ({skills.length})
+            </TabsTrigger>
+          </TabsList>
 
-        {activeTab === "profile" && <ProfileForm profile={profile} onSuccess={loadData} />}
-        {activeTab === "resumes" && <ResumePanel resumes={resumes} onSuccess={loadData} />}
-        {activeTab === "skills" && <SkillsPanel skills={skills} onSuccess={loadData} />}
+          <TabsContent value="profile">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start">
+              <div className="lg:col-span-8">
+                <ProfileForm profile={profile} onSuccess={loadData} />
+              </div>
+              <aside className="lg:col-span-4">
+                <ProfileSummary
+                  name={displayName}
+                  email={user?.email ?? ""}
+                  resumeCount={resumes.length}
+                  skillCount={skills.length}
+                />
+              </aside>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="resumes">
+            <ResumePanel
+              resumes={resumes}
+              onSuccess={loadData}
+            />
+          </TabsContent>
+
+          <TabsContent value="skills">
+            <SkillsPanel skills={skills} onSuccess={loadData} />
+          </TabsContent>
+        </Tabs>
       </div>
-    </main>
+    </AppShell>
   );
 }
 
-function cn(...classes: (string | boolean | undefined)[]) {
-  return classes.filter(Boolean).join(" ");
+function ProfileSummary({
+  name,
+  email,
+  resumeCount,
+  skillCount,
+}: {
+  name: string;
+  email: string;
+  resumeCount: number;
+  skillCount: number;
+}) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <section
+      aria-label="Profile summary"
+      className="rounded-lg border border-border bg-surface p-24 shadow-sm"
+    >
+      <div className="flex items-center gap-12">
+        <span
+          aria-hidden="true"
+          className="flex h-48 w-48 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-label text-label-lg text-on-primary-subtle"
+        >
+          {initials || "?"}
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-title text-title-lg text-text truncate">
+            {name}
+          </h2>
+          {email && (
+            <p className="font-body text-body-sm text-text-muted truncate">
+              {email}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <dl className="mt-24 grid grid-cols-2 gap-12">
+        <div className="rounded-control bg-surface-subtle px-12 py-8">
+          <dt className="font-label text-label-md text-text-muted">Resumes</dt>
+          <dd className="mt-2 font-mono text-[20px] leading-7 font-semibold text-text tabular-nums">
+            {resumeCount}
+          </dd>
+        </div>
+        <div className="rounded-control bg-surface-subtle px-12 py-8">
+          <dt className="font-label text-label-md text-text-muted">Skills</dt>
+          <dd className="mt-2 font-mono text-[20px] leading-7 font-semibold text-text tabular-nums">
+            {skillCount}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
 }
 
 function ProfileForm({
@@ -134,6 +241,10 @@ function ProfileForm({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    setForm(profile);
+  }, [profile]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -144,84 +255,99 @@ function ProfileForm({
       onSuccess();
       setTimeout(() => setSaved(false), 2500);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update profile");
+      setError(
+        err instanceof Error ? err.message : "Failed to update your profile"
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="rounded-card border border-border bg-surface shadow-soft p-32">
-      <h2 className="font-display font-bold text-lg text-text mb-24">
-        Personal information
+    <section className="rounded-lg border border-border bg-surface p-24 shadow-sm">
+      <h2 className="font-title text-title-lg text-text mb-24">
+        Personal details
       </h2>
-      <form onSubmit={handleSubmit} className="space-y-32">
-        <div className="grid sm:grid-cols-2 gap-32">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-24">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-16">
           <div>
-            <label className="font-text font-sm text-text block mb-2">
+            <label
+              htmlFor="first-name"
+              className="mb-8 block font-label text-label-lg text-text"
+            >
               First name
             </label>
             <Input
+              id="first-name"
               type="text"
               value={form.first_name}
               onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-              placeholder="John"
+              autoComplete="given-name"
               required
-              className="w-full"
             />
           </div>
           <div>
-            <label className="font-text font-sm text-text block mb-2">
+            <label
+              htmlFor="last-name"
+              className="mb-8 block font-label text-label-lg text-text"
+            >
               Last name
             </label>
             <Input
+              id="last-name"
               type="text"
               value={form.last_name}
               onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-              placeholder="Doe"
+              autoComplete="family-name"
               required
-              className="w-full"
             />
           </div>
         </div>
         <div>
-          <label className="font-text font-sm text-text block mb-2">
+          <label
+            htmlFor="phone-number"
+            className="mb-8 block font-label text-label-lg text-text"
+          >
             Phone number
           </label>
           <Input
+            id="phone-number"
             type="tel"
             value={form.phone_number ?? ""}
             onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
             placeholder="+234 800 000 0000"
-            className="w-full"
+            autoComplete="tel"
           />
         </div>
 
         {error && (
-          <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-danger text-sm">
+          <div
+            role="alert"
+            className="rounded-control border border-danger/30 bg-danger-subtle px-16 py-12 font-body text-body-md text-on-danger-subtle"
+          >
             {error}
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="flex items-center gap-2 px-24 py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors duration-150 ease-out"
-        >
-          {loading ? (
-            <span className="w-4 h-4 rounded-full border-2 border-primary-foreground border-t-primary-foreground/30 animate-spin" />
-          ) : saved ? (
-            <>
-              <Icon name="check" size="20px" /> Saved!
-            </>
-          ) : (
-            <>
-              <Icon name="save" size="20px" /> Save changes
-            </>
-          )}
-        </button>
+        <div className="flex flex-wrap items-center gap-12 pt-8 border-t border-border">
+          <Button type="submit" disabled={loading}>
+            <Icon name={saved ? "check" : "save"} size={18} />
+            {loading ? "Saving…" : saved ? "Saved" : "Save changes"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={loading}
+            onClick={() => {
+              setForm(profile);
+              setError("");
+            }}
+          >
+            Discard
+          </Button>
+        </div>
       </form>
-    </div>
+    </section>
   );
 }
 
@@ -232,15 +358,12 @@ function ResumePanel({
   resumes: Resume[];
   onSuccess: () => void;
 }) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [confirmDeleteResumeId, setConfirmDeleteResumeId] = useState<string | null>(null);
   const [deletingResumeId, setDeletingResumeId] = useState<string | null>(null);
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFile = async (file: File) => {
     if (file.type !== "application/pdf") {
       setError("Only PDF files are allowed");
       return;
@@ -256,7 +379,6 @@ function ResumePanel({
       fd.append("file_path", file);
       await JobSeekerService.uploadResume(fd);
       onSuccess();
-      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -264,103 +386,118 @@ function ResumePanel({
     }
   };
 
-  const handleDelete = (id: string) => {
-    setConfirmDeleteResumeId(id);
-  };
-
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!confirmDeleteResumeId) return;
     setDeletingResumeId(confirmDeleteResumeId);
-    JobSeekerService.deleteResume(confirmDeleteResumeId)
-      .then(() => {
-        onSuccess();
-        setConfirmDeleteResumeId(null);
-        setDeletingResumeId(null);
-      })
-      .catch(() => setDeletingResumeId(null));
+    setError("");
+    try {
+      await JobSeekerService.deleteResume(confirmDeleteResumeId);
+      onSuccess();
+      setConfirmDeleteResumeId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete resume");
+      setConfirmDeleteResumeId(null);
+    } finally {
+      setDeletingResumeId(null);
+    }
   };
 
   return (
-    <div className="space-y-32">
+    <div className="flex flex-col gap-24">
       <ConfirmDialog
         open={Boolean(confirmDeleteResumeId)}
         onOpenChange={(open) => {
           if (!open) setConfirmDeleteResumeId(null);
         }}
-        title="Delete resume?"
-        description="This file will be removed and cannot be recovered."
-        confirmLabel="Delete"
+        title="Delete this resume?"
+        description="Applications that used this file will no longer be able to share it with employers."
+        confirmLabel="Delete resume"
         cancelLabel="Cancel"
         onConfirm={handleConfirmDelete}
         danger
-      />
-      <button
-        type="button"
-        onClick={() => fileInputRef.current?.click()}
-        className="w-full rounded-card border-2 border-dashed border-border bg-surface/50 hover:bg-primary/5 hover:border-primary/50 transition-all duration-150 ease-out p-48 flex flex-col items-center gap-4 text-center group"
-      >
-        <Icon name="cloud_upload" size="32px" className="text-text-muted group-hover:text-primary transition-colors" />
-        <div>
-          <p className="font-text font-semibold text-sm">
-            {uploading ? "Uploading…" : "Upload a resume"}
-          </p>
-          <p className="font-body text-body-xs text-text-muted mt-1">
-            PDF only · Max 10MB
-          </p>
-        </div>
-      </button>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".pdf"
-        onChange={handleFile}
-        className="hidden"
+        loading={Boolean(deletingResumeId)}
       />
 
+      <section aria-label="Upload resume">
+        <h2 className="font-title text-title-lg text-text mb-16">
+          Upload a resume
+        </h2>
+        <FileUpload
+          accept=".pdf,application/pdf"
+          disabled={uploading}
+          onChange={handleFile}
+        >
+          <span className="flex h-48 w-48 items-center justify-center rounded-full bg-primary-subtle text-on-primary-subtle mb-16">
+            <Icon name="upload_file" size={24} />
+          </span>
+          <span className="font-title text-title-md text-text">
+            {uploading
+              ? "Uploading your resume…"
+              : "Drop your resume here, or browse"}
+          </span>
+          <span className="mt-4 font-body text-body-md text-text-muted">
+            PDF only · Up to 10 MB
+          </span>
+          <span className="mt-16 inline-flex min-h-[44px] items-center rounded-control bg-primary px-24 py-8 font-label text-label-lg text-primary-foreground">
+            Choose file
+          </span>
+        </FileUpload>
+      </section>
+
       {error && (
-        <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-danger text-sm">
+        <div
+          role="alert"
+          className="rounded-control border border-danger/30 bg-danger-subtle px-16 py-12 font-body text-body-md text-on-danger-subtle"
+        >
           {error}
         </div>
       )}
 
-      {resumes.length > 0 && (
-        <div className="rounded-card border border-border bg-surface shadow-soft overflow-hidden">
-          <div className="px-24 py-16 border-b border-border">
-            <p className="font-text font-sm text-text uppercase tracking-wider">
-              Uploaded resumes
-            </p>
-          </div>
-          <div className="divide-y divide-border">
+      <section aria-label="Saved resumes" className="flex flex-col gap-16">
+        <h2 className="font-title text-title-lg text-text">
+          Saved resumes ({resumes.length})
+        </h2>
+
+        {resumes.length === 0 ? (
+          <EmptyState
+            title="No resumes uploaded yet"
+            description="Upload a PDF resume above so you can attach it when you apply."
+          />
+        ) : (
+          <ul className="flex flex-col gap-12">
             {resumes.map((r) => (
-              <div
+              <li
                 key={r.resume_id}
-                className="flex items-center gap-16 px-24 py-24"
+                className="flex flex-col gap-12 rounded-lg border border-border bg-surface p-16 shadow-sm sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="w-9 h-9 rounded bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                  <Icon name="assignment" size="16px" />
+                <div className="flex items-center gap-12 min-w-0">
+                  <span className="flex h-40 w-40 shrink-0 items-center justify-center rounded-control bg-primary-subtle text-on-primary-subtle">
+                    <Icon name="description" size={20} />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-title text-title-md text-text truncate">
+                      Resume
+                    </h3>
+                    <p className="font-body text-body-sm text-text-muted">
+                      Uploaded {formatDate(r.uploaded_at)}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-text font-semibold text-sm truncate">Resume</p>
-                  <p className="font-body text-body-xs text-text-muted">
-                    Uploaded {formatDate(r.uploaded_at)}
-                  </p>
-                </div>
-                <button
-                  onClick={() => handleDelete(r.resume_id)}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmDeleteResumeId(r.resume_id)}
                   disabled={deletingResumeId === r.resume_id}
-                  className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-text-muted hover:text-destructive hover:border-destructive/30 transition-colors duration-150 ease-out"
                 >
-                  {deletingResumeId === r.resume_id ? (
-                    <span className="w-3 h-3 border-2 border-destructive border-t-destructive rounded-full animate-spin" />
-                  ) : (
-                    <Icon name="delete" size="14px" />
-                  )}
-                </button>
-              </div>
+                  <Icon name="delete" size={16} />
+                  {deletingResumeId === r.resume_id ? "Deleting…" : "Delete"}
+                </Button>
+              </li>
             ))}
-          </div>
-        </div>
-      )}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -374,6 +511,7 @@ function SkillsPanel({
 }) {
   const [newSkill, setNewSkill] = useState("");
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const handleAdd = async (e: React.FormEvent) => {
@@ -393,69 +531,93 @@ function SkillsPanel({
   };
 
   const handleDelete = async (id: string) => {
+    setDeletingId(id);
+    setError("");
     try {
       await JobSeekerService.deleteSkill(id);
       onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete skill");
+    } finally {
+      setDeletingId(null);
     }
   };
 
   return (
-    <div className="rounded-card border border-border bg-surface shadow-soft p-32 space-y-32">
-      <h2 className="font-display font-bold text-lg text-text mb-16">
-        Skills & expertise
-      </h2>
+    <section className="rounded-lg border border-border bg-surface p-24 shadow-sm flex flex-col gap-24">
+      <div>
+        <h2 className="font-title text-title-lg text-text">Skills</h2>
+        <p className="mt-4 font-body text-body-md text-text-muted">
+          Add the skills you want hiring teams to see on your profile.
+        </p>
+      </div>
 
-      <form onSubmit={handleAdd} className="flex gap-16 mb-4">
-        <Input
-          type="text"
-          value={newSkill}
-          onChange={(e) => setNewSkill(e.target.value)}
-          placeholder="e.g. React, Python, Figma…"
-          className="flex-1"
-        />
-        <button
+      <form onSubmit={handleAdd} className="flex flex-col gap-8 sm:flex-row">
+        <div className="flex-1">
+          <label
+            htmlFor="skill-input"
+            className="mb-8 block font-label text-label-lg text-text"
+          >
+            Add a skill
+          </label>
+          <Input
+            id="skill-input"
+            type="text"
+            value={newSkill}
+            onChange={(e) => setNewSkill(e.target.value)}
+            placeholder="e.g. React, Python, Figma"
+          />
+        </div>
+        <Button
           type="submit"
           disabled={loading || !newSkill.trim()}
-          className="w-12 h-12 rounded-lg bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-50 hover:bg-primary/90 transition-colors duration-150 ease-out"
+          className="sm:mt-[28px] sm:self-start"
         >
-          {loading ? (
-            <span className="w-4 h-4 rounded-full border-2 border-primary-foreground border-t-primary-foreground/30 animate-spin" />
-          ) : (
-            <Icon name="add" size="20px" />
-          )}
-        </button>
+          <Icon name="add" size={18} />
+          {loading ? "Adding…" : "Add skill"}
+        </Button>
       </form>
 
       {error && (
-        <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-danger text-sm">
+        <div
+          role="alert"
+          className="rounded-control border border-danger/30 bg-danger-subtle px-16 py-12 font-body text-body-md text-on-danger-subtle"
+        >
           {error}
         </div>
       )}
 
       {skills.length === 0 ? (
-        <EmptyState title="No skills yet" description="Add your first skill above." />
+        <EmptyState
+          title="No skills added yet"
+          description="Add your first skill above to start building your profile."
+        />
       ) : (
-        <div className="flex flex-wrap gap-4">
+        <ul className="flex flex-wrap gap-8">
           {skills.map((skill) => (
-            <div
+            <li
               key={skill.skill_id}
-              className="flex items-center gap-2 px-12 py-2 rounded-card border border-border bg-surface text-sm font-medium text-text hover:border-primary/50 transition-colors duration-150 ease-out"
+              className={cn(
+                "inline-flex items-center gap-4 rounded-full border border-border bg-surface-subtle py-4 pl-12 pr-4",
+                "font-label text-label-md text-text"
+              )}
             >
               <span>{skill.name}</span>
               <button
+                type="button"
+                aria-label={`Remove ${skill.name}`}
+                disabled={deletingId === skill.skill_id}
                 onClick={() => handleDelete(skill.skill_id)}
-                className="text-text-muted hover:text-destructive transition-colors duration-150 ease-out"
+                className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-full text-text-muted hover:bg-danger-subtle hover:text-on-danger-subtle transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <Icon name="close" size="14px" />
+                <Icon name="close" size={16} />
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   );
 }
 
-import { JobSeekerService as JSS } from "@/lib/services/job-seeker";
+export default JobSeekerProfilePageContent;
