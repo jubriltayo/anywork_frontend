@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useNotifications } from "@/lib/contexts/notification-context";
-import { useAuth } from "@/lib/hooks/use-auth";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,8 +12,6 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 import type { Notification } from "@/lib/types/api";
 
 export function NotificationsContent() {
-  const { user } = useAuth();
-  const role = user?.role === "employer" ? "employer" : "job_seeker";
   const {
     notifications,
     unreadCount,
@@ -82,7 +79,7 @@ export function NotificationsContent() {
   ];
 
   return (
-    <AppShell role={role}>
+    <AppShell>
       <div className="mx-auto flex max-w-3xl flex-col gap-24">
         <div className="flex flex-col gap-16 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-4">

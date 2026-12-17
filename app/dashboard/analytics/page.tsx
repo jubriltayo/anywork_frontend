@@ -65,7 +65,7 @@ export default function AnalyticsPage() {
   );
 
   return (
-    <AppShell role="employer">
+    <AppShell>
       <div className="flex flex-col gap-32">
         <div className="flex flex-col gap-4">
           <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">

@@ -4,12 +4,12 @@ import type React from "react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { AuthService } from "@/lib/services/auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { AuthBrandPanel } from "@/components/auth/auth-brand-panel";
 import { cn } from "@/lib/utils";
 
 type Role = "job_seeker" | "employer";
@@ -336,31 +336,13 @@ export function RegisterPageContent() {
         </p>
       </main>
 
-      {/* Right Column: Deep Teal Brand Panel (hidden on mobile) */}
-      <aside className="hidden lg:flex lg:col-span-6 bg-primary dark:bg-dark-background p-64 flex-col justify-between relative overflow-hidden">
-        <div className="flex flex-col gap-16 max-w-lg z-10">
-          <span className="inline-flex self-start items-center px-16 py-4 rounded-full bg-accent text-on-accent font-label text-label-md">
-            Built for clarity
-          </span>
-          <h2 className="font-headline text-headline-lg text-primary-foreground dark:text-text text-balance">
-            Join job seekers and hiring teams on Anywork.
-          </h2>
-          <p className="font-body text-body-lg text-primary-foreground/90 dark:text-text-muted text-pretty">
-            Whether you are looking for your next role or building a distributed
-            product team, start in under two minutes.
-          </p>
-        </div>
-
-        <div className="rounded-lg overflow-hidden border border-primary-foreground/20 dark:border-border shadow-lg max-w-lg z-10">
-          <Image
-            src="/images/employer-team.jpg"
-            alt="Hiring team collaborating around a table"
-            width={800}
-            height={600}
-            className="w-full h-72 object-cover"
-          />
-        </div>
-      </aside>
+      <AuthBrandPanel
+        badge="Built for clarity"
+        title="Join job seekers and hiring teams on Anywork."
+        description="Whether you are looking for your next role or building a distributed product team, start in under two minutes."
+        imageSrc="/images/employer-team.jpg"
+        imageAlt="Hiring team collaborating around a table"
+      />
     </div>
   );
 }

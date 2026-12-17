@@ -16,7 +16,7 @@ export default function NewJobPage() {
   }, [requireAuth, user, router]);
 
   return (
-    <AppShell role="employer">
+    <AppShell>
       <JobForm onSuccess={() => router.push("/dashboard/employer/jobs")} />
     </AppShell>
   );

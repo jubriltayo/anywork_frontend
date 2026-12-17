@@ -120,7 +120,7 @@ export function EmployerJobsPageContent() {
   const deletingJob = jobs.find((j) => j.job_id === confirmDeleteId);
 
   return (
-    <AppShell role="employer">
+    <AppShell>
       <div className="flex flex-col gap-24">
         <div className="flex flex-col gap-16 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-4">

@@ -44,7 +44,7 @@ export function DashboardContent() {
 
   if (loading || !user) {
     return (
-      <AppShell role={user?.role === "employer" ? "employer" : "job_seeker"}>
+      <AppShell>
         <div role="status" aria-live="polite" className="flex flex-col gap-32">
           <div className="flex flex-col gap-8">
             <Skeleton className="h-[38px] w-[260px] max-w-full" />

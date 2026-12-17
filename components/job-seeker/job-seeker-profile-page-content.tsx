@@ -64,7 +64,7 @@ export function JobSeekerProfilePageContent() {
 
   if (loading) {
     return (
-      <AppShell role="job_seeker">
+      <AppShell>
         <div role="status" aria-live="polite" className="flex flex-col gap-24">
           <div className="flex flex-col gap-8">
             <Skeleton className="h-[38px] w-[240px] max-w-full" />
@@ -83,7 +83,7 @@ export function JobSeekerProfilePageContent() {
 
   if (error || !profile) {
     return (
-      <AppShell role="job_seeker" displayName={displayName}>
+      <AppShell displayName={displayName}>
         <div className="flex flex-col gap-24">
           <div className="flex flex-col gap-4">
             <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
@@ -109,7 +109,7 @@ export function JobSeekerProfilePageContent() {
   }
 
   return (
-    <AppShell role="job_seeker" displayName={displayName}>
+    <AppShell displayName={displayName}>
       <div className="flex flex-col gap-24">
         <div className="flex flex-col gap-4">
           <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">

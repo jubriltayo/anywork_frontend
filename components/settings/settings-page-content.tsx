@@ -28,7 +28,6 @@ export default function SettingsPage() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [error, setError] = useState("");
 
-  const role = user?.role === "employer" ? "employer" : "job_seeker";
   const roleLabel =
     user?.role === "employer"
       ? "Employer"
@@ -66,7 +65,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <AppShell role={role}>
+    <AppShell>
       <div className="mx-auto flex max-w-3xl flex-col gap-24">
         <div className="flex flex-col gap-4">
           <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">

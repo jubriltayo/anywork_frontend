@@ -106,7 +106,7 @@ export function EmployerDashboardContent({
 
   if (loading) {
     return (
-      <AppShell role="employer" displayName={displayName}>
+      <AppShell displayName={displayName}>
         <div role="status" aria-live="polite" className="flex flex-col gap-32">
           <div className="flex flex-col gap-8">
             <Skeleton className="h-[38px] w-[280px] max-w-full" />
@@ -128,7 +128,7 @@ export function EmployerDashboardContent({
   }
 
   return (
-    <AppShell role="employer" displayName={displayName}>
+    <AppShell displayName={displayName}>
       <div className="flex flex-col gap-32">
         <div className="flex flex-col gap-16 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-4">

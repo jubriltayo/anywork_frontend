@@ -44,7 +44,7 @@ export function EditJobPageContent() {
 
   if (loading) {
     return (
-      <AppShell role="employer">
+      <AppShell>
         <div
           role="status"
           aria-live="polite"
@@ -64,7 +64,7 @@ export function EditJobPageContent() {
 
   if (error || !job) {
     return (
-      <AppShell role="employer">
+      <AppShell>
         <div className="mx-auto max-w-3xl">
           <ErrorState
             title="Unable to load this job"
@@ -81,7 +81,7 @@ export function EditJobPageContent() {
   }
 
   return (
-    <AppShell role="employer">
+    <AppShell>
       <JobForm
         job={job}
         onSuccess={() => router.push("/dashboard/employer/jobs")}

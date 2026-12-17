@@ -164,7 +164,7 @@ export function EmployerApplicationsPageContent() {
   const selectedJobData = jobs.find((j) => j.job_id === selectedJob) ?? null;
 
   return (
-    <AppShell role="employer">
+    <AppShell>
       <div className="flex flex-col gap-24">
         <div className="flex flex-col gap-4">
           <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">

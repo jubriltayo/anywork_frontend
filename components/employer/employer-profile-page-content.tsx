@@ -73,7 +73,7 @@ export function EmployerProfilePageContent() {
 
   if (loading) {
     return (
-      <AppShell role="employer">
+      <AppShell>
         <div role="status" aria-live="polite" className="flex flex-col gap-24">
           <div className="flex flex-col gap-8">
             <Skeleton className="h-[38px] w-[240px] max-w-full" />
@@ -91,7 +91,7 @@ export function EmployerProfilePageContent() {
 
   if (loadError || !profile) {
     return (
-      <AppShell role="employer">
+      <AppShell>
         <div className="flex flex-col gap-24">
           <div className="flex flex-col gap-4">
             <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
@@ -115,7 +115,7 @@ export function EmployerProfilePageContent() {
   const websiteLabel = profile.website?.replace(/^https?:\/\//, "");
 
   return (
-    <AppShell role="employer" displayName={profile.company_name}>
+    <AppShell displayName={profile.company_name}>
       <div className="flex flex-col gap-24">
         <div className="flex flex-col gap-4">
           <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">

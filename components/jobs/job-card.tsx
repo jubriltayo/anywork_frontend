@@ -58,11 +58,8 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
   const isList = variant === "list";
 
   const cardClassName = cn(
-    "group h-full bg-surface border border-border p-24 shadow-sm transition-colors duration-150 ease-out",
-    isList ? "rounded-card" : "rounded-lg",
-    isClosed
-      ? "opacity-90"
-      : "hover:border-primary hover:shadow-md"
+    "group h-full bg-surface border border-border p-24 shadow-sm transition-colors duration-150 ease-out hover:border-primary hover:shadow-md",
+    isList ? "rounded-card" : "rounded-lg"
   );
 
   const header = (
@@ -80,12 +77,7 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
           {initial.toUpperCase()}
         </div>
         <div className="min-w-0">
-          <h3
-            className={cn(
-              "font-title text-title-md text-text transition-colors duration-150 ease-out",
-              !isClosed && "group-hover:text-primary"
-            )}
-          >
+          <h3 className="font-title text-title-md text-text transition-colors duration-150 ease-out group-hover:text-primary">
             {job.title}
           </h3>
           {meta && (
@@ -95,13 +87,11 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
           )}
         </div>
       </div>
-      {!isClosed && (
-        <Icon
-          name="arrow_outward"
-          size={20}
-          className="text-text-muted group-hover:text-primary shrink-0 transition-colors duration-150 ease-out"
-        />
-      )}
+      <Icon
+        name="arrow_outward"
+        size={20}
+        className="text-text-muted group-hover:text-primary shrink-0 transition-colors duration-150 ease-out"
+      />
     </div>
   );
 
@@ -120,7 +110,9 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
       </Badge>
       {job.category?.name && <Badge variant="subtle">{job.category.name}</Badge>}
       {closingSoon && <Badge variant="warning-subtle">Closing soon</Badge>}
-      {isClosed && <Badge variant="danger-subtle">Closed</Badge>}
+      {isClosed && (
+        <Badge variant="danger-subtle">Applications closed</Badge>
+      )}
     </div>
   );
 
@@ -151,13 +143,6 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
       </div>
     );
 
-    if (isClosed) {
-      return (
-        <div aria-disabled="true" className={cardClassName}>
-          {listBody}
-        </div>
-      );
-    }
     return (
       <Link href={`/jobs/${job.job_id}`} className={cardClassName}>
         {listBody}
@@ -176,17 +161,6 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
       </div>
     </>
   );
-
-  if (isClosed) {
-    return (
-      <div
-        aria-disabled="true"
-        className={cn(cardClassName, "flex flex-col justify-between gap-16")}
-      >
-        {gridBody}
-      </div>
-    );
-  }
 
   return (
     <Link

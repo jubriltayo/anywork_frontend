@@ -233,7 +233,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
             href="/jobs"
             className="font-label text-label-md hover:text-primary transition-colors duration-150 ease-out"
           >
-            Jobs
+            Find jobs
           </Link>
           <Icon name="chevron_right" size={16} />
           <Link
@@ -258,7 +258,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
               <div className="flex flex-wrap items-center justify-between gap-8">
                 <span className="inline-flex items-center gap-8">
                   {isClosed ? (
-                    <Badge variant="danger-subtle">Closed</Badge>
+                    <Badge variant="danger-subtle">Applications closed</Badge>
                   ) : closingSoon ? (
                     <Badge variant="warning-subtle">Closing soon</Badge>
                   ) : (
@@ -294,10 +294,9 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
               <div className="flex flex-wrap items-center gap-8 pt-4">
                 <Badge variant="secondary">{jobTypeLabel}</Badge>
                 <Badge variant="secondary">{job.category.name}</Badge>
-                {closingSoon && (
+                {closingSoon && !isClosed && (
                   <Badge variant="warning-subtle">Closing soon</Badge>
                 )}
-                {isClosed && <Badge variant="danger-subtle">Closed</Badge>}
               </div>
             </header>
 

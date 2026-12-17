@@ -126,7 +126,7 @@ export function JobSeekerDashboardContent({
 
   if (loading) {
     return (
-      <AppShell role="job_seeker" displayName={displayName || undefined}>
+      <AppShell displayName={displayName || undefined}>
         <div role="status" aria-live="polite" className="flex flex-col gap-32">
           <div className="flex flex-col gap-8">
             <Skeleton className="h-[38px] w-[280px] max-w-full" />
@@ -148,7 +148,7 @@ export function JobSeekerDashboardContent({
   }
 
   return (
-    <AppShell role="job_seeker" displayName={displayName || undefined}>
+    <AppShell displayName={displayName || undefined}>
       <div className="flex flex-col gap-32">
         <div className="flex flex-col gap-16 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -278,11 +278,6 @@ export function JobSeekerDashboardContent({
                   <nav aria-label="Dashboard shortcuts" className="flex flex-col gap-4 p-12">
                     {[
                       {
-                        label: "Browse open roles",
-                        href: "/jobs",
-                        icon: "work",
-                      },
-                      {
                         label: "My applications",
                         href: "/dashboard/applications",
                         icon: "assignment",
@@ -291,11 +286,6 @@ export function JobSeekerDashboardContent({
                         label: "Edit profile",
                         href: "/dashboard/job-seeker/profile",
                         icon: "person",
-                      },
-                      {
-                        label: "Upload a resume",
-                        href: "/dashboard/job-seeker/profile",
-                        icon: "description",
                       },
                     ].map(({ label, href, icon }) => (
                       <Link

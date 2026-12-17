@@ -146,6 +146,9 @@ export function ApplyPageContent() {
   const location = [job.location?.city, job.location?.state]
     .filter(Boolean)
     .join(", ");
+  const isClosed =
+    !job.is_active ||
+    Boolean(job.expires_at && new Date(job.expires_at) < new Date());
 
   if (success) {
     return (
@@ -175,6 +178,41 @@ export function ApplyPageContent() {
                 <Icon name="arrow_forward" size={18} />
               </Link>
             </Button>
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  if (isClosed) {
+    return (
+      <>
+        <Navbar />
+        <main className="bg-bg min-h-screen flex-1 flex items-center justify-center px-16 py-48">
+          <div className="max-w-md w-full bg-surface border border-border rounded-card p-32 text-center flex flex-col items-center gap-16 shadow-sm">
+            <div className="w-56 h-56 rounded-full bg-danger-subtle text-on-danger-subtle flex items-center justify-center">
+              <Icon name="event_busy" size={28} />
+            </div>
+            <div className="flex flex-col items-center gap-8">
+              <Badge variant="danger-subtle">Applications closed</Badge>
+              <h1 className="font-headline text-headline-sm text-text">
+                This role is no longer accepting applications
+              </h1>
+              <p className="font-body text-body-md text-text-muted">
+                Applications for{" "}
+                <span className="font-semibold text-text">{job.title}</span>{" "}
+                are closed. Explore other open roles to find your next match.
+              </p>
+            </div>
+            <div className="flex w-full flex-col sm:flex-row gap-8">
+              <Button asChild variant="secondary" className="flex-1">
+                <Link href={`/jobs/${jobId}`}>View job</Link>
+              </Button>
+              <Button asChild className="flex-1">
+                <Link href="/jobs">Find jobs</Link>
+              </Button>
+            </div>
           </div>
         </main>
         <Footer />

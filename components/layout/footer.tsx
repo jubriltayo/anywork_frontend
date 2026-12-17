@@ -7,7 +7,7 @@ const candidateLinks = [
 
 const employerLinks = [
   { label: "Post a job", href: "/dashboard/employer/jobs/new" },
-  { label: "Employer dashboard", href: "/dashboard" },
+  { label: "Dashboard", href: "/dashboard" },
   { label: "Hiring analytics", href: "/dashboard/analytics" },
 ];
 
