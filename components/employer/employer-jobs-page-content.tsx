@@ -1,18 +1,50 @@
 "use client";
 
-import { useEffect, useCallback, useState } from "react";
-import { useAuth } from "@/lib/hooks/use-auth";
-import { useRouter } from "next/navigation";
-import { EmployerService } from "@/lib/services/employer";
-import { formatJobType, getRelativeTime } from "@/lib/utils/job";
-import type { Job } from "@/lib/types/api";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/hooks/use-auth";
+import { EmployerService } from "@/lib/services/employer";
+import type { Job } from "@/lib/types/api";
+import { AppShell } from "@/components/layout/app-shell";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { formatDate } from "@/lib/utils";
+import { formatJobType } from "@/lib/utils/job";
+import { cn, formatDate } from "@/lib/utils";
+
+type JobStatus = "active" | "closing-soon" | "closed";
+type JobFilter = "all" | "active" | "closed";
+
+function getJobStatus(job: Job): JobStatus {
+  const expired =
+    Boolean(job.expires_at) && new Date(job.expires_at) < new Date();
+  if (!job.is_active || expired) return "closed";
+  if (
+    job.expires_at &&
+    new Date(job.expires_at) <
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  ) {
+    return "closing-soon";
+  }
+  return "active";
+}
+
+const STATUS_META: Record<
+  JobStatus,
+  {
+    label: string;
+    variant: "success-subtle" | "warning-subtle" | "subtle";
+  }
+> = {
+  active: { label: "Active", variant: "success-subtle" },
+  "closing-soon": { label: "Closing soon", variant: "warning-subtle" },
+  closed: { label: "Closed", variant: "subtle" },
+};
 
 export function EmployerJobsPageContent() {
   const { requireAuth, user } = useAuth();
@@ -25,8 +57,10 @@ export function EmployerJobsPageContent() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<JobFilter>("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!requireAuth()) return;
@@ -34,7 +68,7 @@ export function EmployerJobsPageContent() {
     setError(null);
     try {
       const jobsRes = await EmployerService.getJobs();
-      setJobs(jobsRes);
+      setJobs(jobsRes ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load jobs");
     } finally {
@@ -46,200 +80,339 @@ export function EmployerJobsPageContent() {
     loadData();
   }, [loadData]);
 
-  const handleDelete = async (jobId: string) => {
-    setDeletingId(jobId);
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteId) return;
+    setDeletingId(confirmDeleteId);
+    setActionError(null);
     try {
-      await EmployerService.deleteJob(jobId);
-      setJobs((prev) => prev.filter((j) => j.job_id !== jobId));
+      await EmployerService.deleteJob(confirmDeleteId);
+      setJobs((prev) => prev.filter((j) => j.job_id !== confirmDeleteId));
       setConfirmDeleteId(null);
-      setDeletingId(null);
-    } catch {
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete job posting"
+      );
+      setConfirmDeleteId(null);
+    } finally {
       setDeletingId(null);
     }
   };
 
-  if (loading) {
-    return (
-      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex flex-col items-center justify-center py-48">
-            <div className="w-8 h-8 rounded-full border-2 border-border border-t-primary animate-spin" />
-            <p className="font-body text-body-sm text-text-muted mt-4">Loading jobs…</p>
-          </div>
-        </div>
-      </main>
-    );
-  }
+  const filtered = jobs.filter((job) => {
+    if (filter === "all") return true;
+    const status = getJobStatus(job);
+    if (filter === "active") return status !== "closed";
+    return status === "closed";
+  });
 
-  if (error) {
-    return (
-      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-        <div className="max-w-4xl mx-auto">
-          <EmptyState title="Unable to load jobs" description={error} />
-        </div>
-      </main>
-    );
-  }
+  const counts: Record<JobFilter, number> = {
+    all: jobs.length,
+    active: jobs.filter((j) => getJobStatus(j) !== "closed").length,
+    closed: jobs.filter((j) => getJobStatus(j) === "closed").length,
+  };
+
+  const filters: { key: JobFilter; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "active", label: "Active" },
+    { key: "closed", label: "Closed" },
+  ];
+
+  const deletingJob = jobs.find((j) => j.job_id === confirmDeleteId);
 
   return (
-    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
+    <AppShell role="employer">
+      <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-16 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-4">
+            <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+              My job listings
+            </h1>
+            <p className="font-body text-body-md text-text-muted">
+              Edit role details or remove listings you no longer need.
+            </p>
+          </div>
+          <Button asChild className="w-full sm:w-auto shrink-0">
+            <Link href="/dashboard/employer/jobs/new">
+              <Icon name="add" size={18} />
+              Post a job
+            </Link>
+          </Button>
+        </div>
+
+        {loading ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-col gap-16"
+          >
+            <div className="flex gap-8">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-[44px] w-[96px] rounded-full" />
+              ))}
+            </div>
+            <div className="flex flex-col gap-12 rounded-lg border border-border bg-surface p-24">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-[56px] rounded-control" />
+              ))}
+            </div>
+            <span className="sr-only">Loading your job listings…</span>
+          </div>
+        ) : error ? (
+          <ErrorState
+            title="Unable to load your jobs"
+            description={error}
+            onRetry={loadData}
+          />
+        ) : (
+          <>
+            <div
+              role="tablist"
+              aria-label="Job status filter"
+              className="flex flex-wrap items-center gap-8"
+            >
+              {filters.map(({ key, label }) => {
+                const active = filter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFilter(key)}
+                    className={cn(
+                      "inline-flex min-h-[44px] items-center gap-4 rounded-full border px-16 py-8 font-label text-label-lg transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                      active
+                        ? "border-transparent bg-primary-subtle text-on-primary-subtle"
+                        : "border-border bg-surface text-text-muted hover:bg-surface-subtle hover:text-text"
+                    )}
+                  >
+                    {label}
+                    <span className="font-mono text-mono-sm tabular-nums">
+                      ({counts[key]})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {actionError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-12 rounded-control border border-danger/30 bg-danger-subtle px-16 py-12 font-body text-body-md text-on-danger-subtle"
+              >
+                <span>{actionError}</span>
+                <button
+                  type="button"
+                  onClick={() => setActionError(null)}
+                  className="min-h-[44px] px-8 font-label text-label-lg underline underline-offset-2"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {filtered.length === 0 ? (
+              <EmptyState
+                title={
+                  jobs.length === 0
+                    ? "No job listings yet"
+                    : `No ${filter} listings`
+                }
+                description={
+                  jobs.length === 0
+                    ? "Post your first role to start receiving applications."
+                    : "Try another filter to see the rest of your listings."
+                }
+                action={
+                  jobs.length === 0
+                    ? {
+                        label: "Post a job",
+                        href: "/dashboard/employer/jobs/new",
+                      }
+                    : filter !== "all"
+                      ? { label: "View all listings", onClick: () => setFilter("all") }
+                      : undefined
+                }
+              />
+            ) : (
+              <>
+                {/* Desktop table */}
+                <section
+                  aria-label="Posted jobs"
+                  className="hidden md:block overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
+                >
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="border-b border-border bg-surface-subtle/60">
+                        {["Role", "Type & location", "Status", "Actions"].map(
+                          (heading, index) => (
+                            <th
+                              key={heading}
+                              scope="col"
+                              className={cn(
+                                "whitespace-nowrap px-24 py-12 font-label text-label-md uppercase tracking-wide text-text-muted",
+                                index === 3 && "text-right"
+                              )}
+                            >
+                              {heading}
+                            </th>
+                          )
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filtered.map((job) => {
+                        const status = getJobStatus(job);
+                        const meta = STATUS_META[status];
+                        return (
+                          <tr
+                            key={job.job_id}
+                            className="transition-colors duration-150 ease-out hover:bg-surface-subtle/50"
+                          >
+                            <td className="px-24 py-16">
+                              <p className="font-title text-title-md text-text">
+                                <Link
+                                  href={`/dashboard/employer/jobs/${job.job_id}`}
+                                  className="hover:text-primary transition-colors duration-150 ease-out"
+                                >
+                                  {job.title}
+                                </Link>
+                              </p>
+                              <p className="mt-2 font-body text-body-sm text-text-muted">
+                                {job.expires_at
+                                  ? `Closes ${formatDate(job.expires_at)}`
+                                  : "No closing date"}
+                              </p>
+                            </td>
+                            <td className="px-24 py-16">
+                              <p className="font-body text-body-md text-text">
+                                {formatJobType(job.job_type)}
+                              </p>
+                              <p className="font-body text-body-sm text-text-muted">
+                                {[job.location?.city, job.location?.state]
+                                  .filter(Boolean)
+                                  .join(", ") || "Location not listed"}
+                              </p>
+                            </td>
+                            <td className="whitespace-nowrap px-24 py-16">
+                              <Badge variant={meta.variant}>{meta.label}</Badge>
+                            </td>
+                            <td className="whitespace-nowrap px-24 py-16 text-right">
+                              <div className="inline-flex items-center gap-4">
+                                <Link
+                                  href={`/dashboard/employer/jobs/${job.job_id}`}
+                                  className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-primary hover:bg-primary-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
+                                >
+                                  Edit
+                                </Link>
+                                <Link
+                                  href={`/jobs/${job.job_id}`}
+                                  className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
+                                >
+                                  View
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(job.job_id)}
+                                  disabled={deletingId === job.job_id}
+                                  aria-label={`Delete ${job.title}`}
+                                  className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-danger hover:bg-danger-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out disabled:opacity-50"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </section>
+
+                {/* Mobile cards */}
+                <div className="flex flex-col gap-12 md:hidden">
+                  {filtered.map((job) => {
+                    const status = getJobStatus(job);
+                    const meta = STATUS_META[status];
+                    return (
+                      <article
+                        key={job.job_id}
+                        className="rounded-lg border border-border bg-surface p-16 shadow-sm"
+                      >
+                        <div className="flex items-start justify-between gap-12">
+                          <div className="min-w-0">
+                            <h2 className="font-title text-title-md text-text">
+                              <Link
+                                href={`/dashboard/employer/jobs/${job.job_id}`}
+                                className="hover:text-primary transition-colors duration-150 ease-out"
+                              >
+                                {job.title}
+                              </Link>
+                            </h2>
+                            <p className="mt-2 font-body text-body-sm text-text-muted">
+                              {formatJobType(job.job_type)} ·{" "}
+                              {[job.location?.city, job.location?.state]
+                                .filter(Boolean)
+                                .join(", ") || "Location not listed"}
+                            </p>
+                            <p className="mt-2 font-body text-body-sm text-text-muted">
+                              {job.expires_at
+                                ? `Closes ${formatDate(job.expires_at)}`
+                                : "No closing date"}
+                            </p>
+                          </div>
+                          <Badge variant={meta.variant}>{meta.label}</Badge>
+                        </div>
+                        <div className="mt-12 flex flex-wrap items-center gap-4 border-t border-border pt-8">
+                          <Link
+                            href={`/dashboard/employer/jobs/${job.job_id}`}
+                            className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-primary hover:bg-primary-subtle transition-colors duration-150 ease-out"
+                          >
+                            Edit
+                          </Link>
+                          <Link
+                            href={`/jobs/${job.job_id}`}
+                            className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle transition-colors duration-150 ease-out"
+                          >
+                            View
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(job.job_id)}
+                            disabled={deletingId === job.job_id}
+                            className="ml-auto inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-danger hover:bg-danger-subtle transition-colors duration-150 ease-out disabled:opacity-50"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+
       <ConfirmDialog
         open={Boolean(confirmDeleteId)}
         onOpenChange={(open) => {
           if (!open) setConfirmDeleteId(null);
         }}
-        title="Delete job posting?"
-        description="This cannot be undone. All applications will be removed."
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
-        onConfirm={() => handleDelete(confirmDeleteId!)}
+        title={
+          deletingJob
+            ? `Delete "${deletingJob.title}"?`
+            : "Delete this job posting?"
+        }
+        description="This removes the listing and its applications for candidates. This cannot be undone."
+        confirmLabel="Delete job"
+        cancelLabel="Keep listing"
+        onConfirm={handleConfirmDelete}
         danger
+        loading={Boolean(deletingId)}
       />
-
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center justify-between gap-16 mb-48">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/dashboard"
-              className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors duration-150 ease-out"
-            >
-              <Icon name="arrow_back" size="18px" />
-            </Link>
-            <div>
-              <h1 className="font-display text-2xl font-bold text-text tracking-tight">
-                My jobs
-              </h1>
-              <p className="font-body text-body-sm text-text-muted">
-                {jobs.length} {jobs.length === 1 ? "posting" : "postings"}
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/dashboard/employer/jobs/new"
-            className="inline-flex items-center gap-2 px-24 py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors duration-150 ease-out"
-          >
-            <Icon name="add" size="20px" />
-            Post new job
-          </Link>
-        </div>
-
-        {jobs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-80 text-center">
-            <EmptyState
-              title="No jobs posted yet"
-              description="Post your first job to start attracting candidates"
-              action={{ label: "Post a Job", href: "/dashboard/employer/jobs/new" }}
-            />
-          </div>
-        ) : (
-          <div className="space-y-16">
-            {jobs.map((job) => (
-              <JobRow
-                key={job.job_id}
-                job={job}
-                isClosed={!job.is_active || new Date(job.expires_at) < new Date()}
-                onDelete={jobId => setConfirmDeleteId(jobId)}
-                deletingId={deletingId}
-                setDeletingId={setDeletingId}
-                handleDelete={handleDelete}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </main>
-  );
-}
-
-function JobRow({
-  job,
-  isClosed,
-  onDelete,
-  deletingId,
-  setDeletingId,
-  handleDelete,
-}: {
-  job: Job;
-  isClosed: boolean;
-  onDelete: (jobId: string) => void;
-  deletingId: string | null;
-  setDeletingId: (id: string | null) => void;
-  handleDelete: (jobId: string) => void;
-}) {
-  return (
-    <div className="rounded-card border border-border bg-surface shadow-soft p-32 hover:shadow-card transition-all duration-150 ease-out group">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-8">
-            <Badge variant={isClosed ? "destructive" : "default"} className="text-[10px]">
-              {isClosed ? "Closed" : "Active"}
-            </Badge>
-            <span className="font-body text-body-xs text-text-muted">
-              {formatJobType(job.job_type)}
-            </span>
-          </div>
-
-          <h3 className="font-text font-bold text-lg mb-8 truncate group-hover:text-primary transition-colors duration-150 ease-out">
-            {job.title}
-          </h3>
-
-          <div className="flex flex-wrap gap-16 text-xs text-text-muted">
-            <span className="flex items-center gap-2">
-              <Icon name="location_on" size="16px" />
-              {job.location.city}, {job.location.state}
-            </span>
-            <span className="flex items-center gap-2">
-              <Icon name="work" size="16px" />
-              {job.category.name}
-            </span>
-            {job.salary_range && (
-              <span className="flex items-center gap-2">
-                <Icon name="attach_money" size="16px" />
-                {job.salary_range}
-              </span>
-            )}
-            <span className="flex items-center gap-2">
-              <Icon name="schedule" size="16px" />
-              Posted {getRelativeTime(job.posted_at)}
-            </span>
-            {job.expires_at && (
-              <span className="text-text-muted-soft">
-                Expires {formatDate(job.expires_at)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href={`/dashboard/employer/jobs/${job.job_id}`}
-            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors duration-150 ease-out"
-          >
-            <Icon name="edit" size="20px" />
-          </Link>
-
-          <button
-            onClick={() => onDelete(job.job_id)}
-            disabled={deletingId === job.job_id}
-            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-destructive/5 hover:text-destructive transition-colors duration-150 ease-out"
-          >
-            {deletingId === job.job_id ? (
-              <span className="w-3 h-3 border-2 border-destructive border-t-destructive rounded-full animate-spin" />
-            ) : (
-              <Icon name="delete" size="20px" />
-            )}
-          </button>
-
-          <Link
-            href={`/jobs/${job.job_id}`}
-            className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-text-muted hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors duration-150 ease-out"
-          >
-            <Icon name="open_in_new" size="20px" />
-          </Link>
-        </div>
-      </div>
-    </div>
+    </AppShell>
   );
 }
 

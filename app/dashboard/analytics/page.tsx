@@ -1,155 +1,265 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { AnalyticsService } from "@/lib/services/analytics";
-import type { Analytics } from "@/lib/types/api";
-import Link from "next/link";
+import { EmployerService } from "@/lib/services/employer";
+import type { Analytics, Job } from "@/lib/types/api";
+import { AppShell } from "@/components/layout/app-shell";
 import { Icon } from "@/components/ui/icon";
+import { StatCard } from "@/components/ui/stat-card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/utils";
 
 export default function AnalyticsPage() {
   const { requireAuth } = useAuth();
   const [analytics, setAnalytics] = useState<Analytics[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadAnalytics = useCallback(async () => {
     if (!requireAuth()) return;
-    (async () => {
-      try {
-        const res = await AnalyticsService.getAnalytics();
-        setAnalytics(res.results);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load analytics");
-      } finally {
-        setLoading(false);
-      }
-    })();
+    setLoading(true);
+    setError(null);
+    try {
+      const [res, jobsRes] = await Promise.all([
+        AnalyticsService.getAnalytics(),
+        EmployerService.getJobs(),
+      ]);
+      setAnalytics(res.results ?? []);
+      setJobs(jobsRes ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load analytics"
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [requireAuth]);
 
-  const totalViews = analytics.reduce((sum: number, a: Analytics) => sum + a.views, 0);
-  const totalApps = analytics.reduce((sum: number, a: Analytics) => sum + a.applications, 0);
-  const convRate = totalViews > 0 ? ((totalApps / totalViews) * 100).toFixed(1) : "0.0";
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
 
-  if (loading) {
-    return (
-      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-        <div className="max-w-4xl mx-auto">
-          <div className="space-y-16">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-28 animate-pulse rounded-card border border-border bg-surface/50" />
-            ))}
-            <div className="h-64 animate-pulse rounded-card border border-border bg-surface/50" />
-          </div>
-        </div>
-      </main>
+  const totals = useMemo(() => {
+    const views = analytics.reduce((sum, a) => sum + a.views, 0);
+    const applications = analytics.reduce(
+      (sum, a) => sum + a.applications,
+      0
     );
-  }
+    const jobs = new Set(analytics.map((a) => a.job)).size;
+    const rate =
+      views > 0 ? ((applications / views) * 100).toFixed(1) : "0.0";
+    return { views, applications, jobs, rate };
+  }, [analytics]);
 
-  if (error) {
-    return (
-      <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-        <div className="max-w-4xl mx-auto">
-          <EmptyState title="Unable to load analytics" description={error} />
-        </div>
-      </main>
-    );
-  }
-
-  return (
-    <main className="bg-bg min-h-screen pt-24 pb-20 px-16 lg:px-24">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center gap-4 mb-32">
-          <Link
-            href="/dashboard"
-            className="w-9 h-9 rounded-card border border-border bg-surface flex items-center justify-center text-text-muted hover:text-primary hover:border-primary transition-colors duration-150 ease-out"
-          >
-            <Icon name="arrow_back" size="18px" />
-          </Link>
-          <div>
-            <h1 className="font-display text-2xl font-bold text-text tracking-tight">
-              Analytics
-            </h1>
-            <p className="font-body text-body-sm text-text-muted">
-              Job performance and candidate engagement
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-16 mb-48">
-          <AnalyticsStatCard title="Total views" value={totalViews.toLocaleString()} icon={<Icon name="visibility" size="20px" />} />
-          <AnalyticsStatCard title="Total applications" value={totalApps} icon={<Icon name="assignment" size="20px" />} />
-          <AnalyticsStatCard title="Conversion rate" value={`${convRate}%`} accent icon={<Icon name="trending_up" size="20px" />} />
-        </div>
-
-        <div className="rounded-card border border-border bg-surface shadow-soft overflow-hidden">
-          <div className="flex items-center gap-4 px-32 py-24 border-b border-border">
-            <Icon name="bar_chart" size="20px" className="text-text-muted" />
-            <h2 className="font-display font-bold text-text">Daily breakdown</h2>
-          </div>
-
-          {analytics.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-80 text-center">
-              <Icon name="bar_chart" size="32px" className="text-text-muted mb-16" />
-              <p className="font-body text-body-sm text-text-muted">No analytics data yet</p>
-              <p className="font-body text-body-xs text-text-muted mt-1">
-                Data appears once your jobs receive views
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr>
-                    {["Date", "Views", "Applications", "Conversion"].map((h) => (
-                      <th key={h} className="px-24 py-12 text-left text-text font-sm font-semibold text-text-muted uppercase tracking-wider border-b border-border">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {analytics.map((item) => {
-                    const conv = item.views > 0 ? ((item.applications / item.views) * 100).toFixed(1) : "0.0";
-                    return (
-                      <tr key={item.analytics_id} className="hover:bg-surface/50 transition-colors duration-150 ease-out">
-                        <td className="px-24 py-16 font-body text-body-sm text-text-muted">
-                          {formatDate(item.date)}
-                        </td>
-                        <td className="px-24 py-16 font-body text-body-sm text-text font-semibold">{item.views}</td>
-                        <td className="px-24 py-16 font-body text-body-sm text-text font-semibold">{item.applications}</td>
-                        <td className="px-24 py-16">
-                          <span className={`font-text text-sm font-bold ${parseFloat(conv) > 5 ? "text-success" : "text-text-muted"}`}>
-                            {conv}%
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-    </main>
+  const sorted = useMemo(
+    () =>
+      [...analytics].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      ),
+    [analytics]
   );
-}
 
-function AnalyticsStatCard({ title, value, icon, accent }: { title: string; value: string | number; icon: React.ReactNode; accent?: boolean }) {
   return (
-    <div className={`rounded-lg border p-24 ${accent ? "border-primary/20 bg-primary/5" : "border-border bg-surface"}`}>
-      <div className="flex items-start justify-between mb-16">
-        <div>
-          <p className="font-text font-sm text-text uppercase tracking-wider mb-1">{title}</p>
-          <p className={`font-display font-bold text-xl tracking-tight ${accent ? "text-primary" : "text-text"}`}>{value}</p>
+    <AppShell role="employer">
+      <div className="flex flex-col gap-32">
+        <div className="flex flex-col gap-4">
+          <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+            Analytics
+          </h1>
+          <p className="font-body text-body-md text-text-muted">
+            Daily job views and applications recorded for your listings.
+          </p>
         </div>
-        <div className={`rounded p-2 ${accent ? "bg-primary/10 text-primary" : "bg-muted/50 text-text-muted"}`}>
-          {icon}
-        </div>
+
+        {loading ? (
+          <div role="status" aria-live="polite" className="flex flex-col gap-24">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-[116px] rounded-lg" />
+              ))}
+            </div>
+            <Skeleton className="h-[320px] rounded-lg" />
+            <span className="sr-only">Loading analytics…</span>
+          </div>
+        ) : error ? (
+          <ErrorState
+            title="Unable to load analytics"
+            description={error}
+            onRetry={loadAnalytics}
+            action={{ label: "Back to dashboard", href: "/dashboard" }}
+          />
+        ) : (
+          <>
+            <section aria-label="Key metrics">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+                <StatCard
+                  title="Job views"
+                  value={totals.views.toLocaleString()}
+                  icon={<Icon name="visibility" size={20} />}
+                />
+                <StatCard
+                  title="Applications"
+                  value={totals.applications.toLocaleString()}
+                  icon={<Icon name="assignment" size={20} />}
+                />
+                <StatCard
+                  title="Apply rate"
+                  value={`${totals.rate}%`}
+                  subtitle="Applications per view"
+                  icon={<Icon name="trending_up" size={20} />}
+                />
+                <StatCard
+                  title="Roles tracked"
+                  value={totals.jobs}
+                  icon={<Icon name="work" size={20} />}
+                />
+              </div>
+            </section>
+
+            <section
+              aria-labelledby="daily-breakdown-heading"
+              className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
+            >
+              <div className="flex items-center gap-12 border-b border-border px-24 py-16">
+                <Icon name="bar_chart" size={20} className="text-text-muted" />
+                <h2
+                  id="daily-breakdown-heading"
+                  className="font-title text-title-lg text-text"
+                >
+                  Daily breakdown
+                </h2>
+              </div>
+
+              {sorted.length === 0 ? (
+                <div className="p-24">
+                  <EmptyState
+                    icon={<Icon name="bar_chart" size={24} />}
+                    title="No analytics data yet"
+                    description="Daily view and application counts will appear here once candidates start viewing your listings."
+                    action={{
+                      label: "Manage job listings",
+                      href: "/dashboard/employer/jobs",
+                    }}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="hidden overflow-x-auto lg:block">
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="border-b border-border bg-surface-subtle/60">
+                          {[
+                            "Date",
+                            "Role",
+                            "Views",
+                            "Applications",
+                            "Apply rate",
+                          ].map((heading) => (
+                            <th
+                              key={heading}
+                              scope="col"
+                              className="whitespace-nowrap px-24 py-12 font-label text-label-md uppercase tracking-wide text-text-muted"
+                            >
+                              {heading}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {sorted.map((item) => {
+                          const rate =
+                            item.views > 0
+                              ? (
+                                  (item.applications / item.views) *
+                                  100
+                                ).toFixed(1)
+                              : "0.0";
+                          return (
+                            <tr
+                              key={item.analytics_id}
+                              className="transition-colors duration-150 ease-out hover:bg-surface-subtle/50"
+                            >
+                              <td className="whitespace-nowrap px-24 py-16 font-body text-body-md text-text-muted">
+                                {formatDate(item.date)}
+                              </td>
+                              <td className="whitespace-nowrap px-24 py-16 font-title text-title-md text-text">
+                                {jobs.find((job) => job.job_id === item.job)
+                                  ?.title ?? `#${item.job.slice(0, 8)}`}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text tabular-nums">
+                                {item.views.toLocaleString()}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text tabular-nums">
+                                {item.applications.toLocaleString()}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text-muted tabular-nums">
+                                {rate}%
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <ul className="divide-y divide-border lg:hidden">
+                    {sorted.map((item) => {
+                      const rate =
+                        item.views > 0
+                          ? ((item.applications / item.views) * 100).toFixed(1)
+                          : "0.0";
+                      return (
+                        <li key={item.analytics_id} className="px-16 py-12">
+                          <div className="flex items-start justify-between gap-12">
+                            <h3 className="min-w-0 break-words font-title text-title-md text-text">
+                              {jobs.find((job) => job.job_id === item.job)
+                                ?.title ?? `#${item.job.slice(0, 8)}`}
+                            </h3>
+                            <span className="shrink-0 whitespace-nowrap font-body text-body-xs text-text-muted">
+                              {formatDate(item.date)}
+                            </span>
+                          </div>
+                          <dl className="mt-8 grid grid-cols-3 gap-8">
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Views
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text tabular-nums">
+                                {item.views.toLocaleString()}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Applications
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text tabular-nums">
+                                {item.applications.toLocaleString()}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Apply rate
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text-muted tabular-nums">
+                                {rate}%
+                              </dd>
+                            </div>
+                          </dl>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </section>
+          </>
+        )}
       </div>
-    </div>
+    </AppShell>
   );
 }
