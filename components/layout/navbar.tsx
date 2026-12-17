@@ -225,8 +225,8 @@ export function Navbar({ displayName }: NavbarProps = {}) {
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-surface/90 backdrop-blur-md border-b border-border">
-        <div className="max-w-[1280px] mx-auto px-16 lg:px-24 h-[64px] flex items-center justify-between gap-16">
-          <div className="flex items-center gap-24 min-w-0">
+        <div className="max-w-[1280px] mx-auto px-16 lg:px-24 h-[64px] grid grid-cols-[auto_1fr_auto] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-8 md:gap-16">
+          <div className="col-start-1 flex items-center min-w-0">
             <Link
               href="/"
               className="flex items-center gap-8 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 shrink-0"
@@ -264,13 +264,19 @@ export function Navbar({ displayName }: NavbarProps = {}) {
                 Anywork
               </span>
             </Link>
-
-            <nav aria-label="Primary" className={cn("items-center gap-4", navVisibility)}>
-              {navItems.map((item) => renderNavLink(item))}
-            </nav>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <nav
+            aria-label="Primary"
+            className={cn(
+              "col-start-2 items-center justify-center gap-4",
+              navVisibility
+            )}
+          >
+            {navItems.map((item) => renderNavLink(item))}
+          </nav>
+
+          <div className="col-start-3 flex items-center justify-end gap-4 min-w-0">
             <ThemeToggle />
 
             {isAuthenticated ? (
