@@ -67,6 +67,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
   >(null);
 
   const isSeeker = user?.role === "job_seeker";
+  const isEmployer = isAuthenticated && user?.role === "employer";
 
   const isClosed = Boolean(
     job && (!job.is_active || (job.expires_at && new Date(job.expires_at) < new Date()))
@@ -335,6 +336,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
 
           {/* Right column: sticky apply card + company summary */}
           <aside className="lg:col-span-4 lg:sticky lg:top-24 flex flex-col gap-24">
+            {!isEmployer && (
             <div className="bg-surface border border-border rounded-card p-24 shadow-sm flex flex-col gap-24">
               <div className="flex flex-col gap-16">
                 <div className="flex items-center justify-between gap-16">
@@ -444,6 +446,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
                 )}
               </div>
             </div>
+            )}
 
             {employer && (
               <div className="bg-surface border border-border rounded-card p-24 shadow-sm flex flex-col gap-8">
