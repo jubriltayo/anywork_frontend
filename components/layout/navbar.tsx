@@ -51,7 +51,6 @@ const SEEKER_ITEMS: NavItem[] = [
 ];
 
 const EMPLOYER_ITEMS: NavItem[] = [
-  FIND_JOBS_ITEM,
   DASHBOARD_ITEM,
   {
     label: "My jobs",
@@ -342,6 +341,17 @@ export function Navbar({ displayName }: NavbarProps = {}) {
                         >
                           <Icon name={profileIcon} size={18} />
                           {profileLabel}
+                        </Link>
+                      )}
+                      {role === "employer" && (
+                        <Link
+                          role="menuitem"
+                          href="/jobs"
+                          className="flex items-center gap-12 px-16 min-h-[44px] font-body text-body-md text-text hover:bg-surface-subtle hover:text-primary transition-colors duration-150 ease-out"
+                          onClick={() => setUserMenuOpen(false)}
+                        >
+                          <Icon name="work" size={18} />
+                          Browse job board
                         </Link>
                       )}
                       <Link

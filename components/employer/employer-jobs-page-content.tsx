@@ -239,7 +239,7 @@ export function EmployerJobsPageContent() {
                 {/* Desktop table */}
                 <section
                   aria-label="Posted jobs"
-                  className="hidden md:block overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
+                  className="hidden lg:block overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
                 >
                   <table className="w-full text-left">
                     <thead>
@@ -297,20 +297,22 @@ export function EmployerJobsPageContent() {
                             <td className="whitespace-nowrap px-24 py-16">
                               <Badge variant={meta.variant}>{meta.label}</Badge>
                             </td>
-                            <td className="whitespace-nowrap px-24 py-16 text-right">
-                              <div className="inline-flex items-center gap-4">
+                            <td className="px-24 py-16 text-right">
+                              <div className="inline-flex flex-wrap items-center justify-end gap-4">
                                 <Link
                                   href={`/dashboard/employer/jobs/${job.job_id}`}
                                   className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-primary hover:bg-primary-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
                                 >
                                   Edit
                                 </Link>
-                                <Link
-                                  href={`/jobs/${job.job_id}`}
-                                  className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
-                                >
-                                  View
-                                </Link>
+                                {status !== "closed" && (
+                                  <Link
+                                    href={`/jobs/${job.job_id}`}
+                                    className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
+                                  >
+                                    View public listing
+                                  </Link>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(job.job_id)}
@@ -330,7 +332,7 @@ export function EmployerJobsPageContent() {
                 </section>
 
                 {/* Mobile cards */}
-                <div className="flex flex-col gap-12 md:hidden">
+                <div className="flex flex-col gap-12 lg:hidden">
                   {filtered.map((job) => {
                     const status = getJobStatus(job);
                     const meta = STATUS_META[status];
@@ -370,12 +372,14 @@ export function EmployerJobsPageContent() {
                           >
                             Edit
                           </Link>
-                          <Link
-                            href={`/jobs/${job.job_id}`}
-                            className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle transition-colors duration-150 ease-out"
-                          >
-                            View
-                          </Link>
+                          {status !== "closed" && (
+                            <Link
+                              href={`/jobs/${job.job_id}`}
+                              className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-text-muted hover:bg-surface-subtle transition-colors duration-150 ease-out"
+                            >
+                              View public listing
+                            </Link>
+                          )}
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(job.job_id)}
