@@ -1,43 +1,59 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useState, useCallback } from "react";
-import { Navbar } from "@/components/layout/navbar";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { EmployerService } from "@/lib/services/employer";
 import type { Employer } from "@/lib/types/api";
-import Link from "next/link";
-import { ArrowLeft, Save, Check, Building2 } from "lucide-react";
-
-const inputClass = "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-white/25 transition-all";
-const labelClass = "block text-white/40 text-xs font-semibold uppercase tracking-widest mb-2";
+import { AppShell } from "@/components/layout/app-shell";
+import { Icon } from "@/components/ui/icon";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function EmployerProfilePageContent() {
   const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "employer") router.push("/dashboard");
+  }, [user, router]);
+
   const [profile, setProfile] = useState<Employer | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
   const loadProfile = useCallback(async () => {
     if (!requireAuth() || !user) return;
+    setLoading(true);
+    setLoadError(null);
     try {
       const res = await EmployerService.getProfile(user.user_id);
       setProfile(res);
     } catch (err) {
-      console.error("Failed to load profile:", err);
+      setLoadError(
+        err instanceof Error ? err.message : "Failed to load your profile"
+      );
     } finally {
       setLoading(false);
     }
   }, [requireAuth, user]);
 
-  useEffect(() => { loadProfile(); }, [loadProfile]);
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile || !user) return;
-    setError(""); setSaving(true);
+    setError("");
+    setSaving(true);
     try {
       await EmployerService.updateProfile(user.user_id, {
         company_name: profile.company_name,
@@ -47,109 +63,214 @@ export function EmployerProfilePageContent() {
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update profile");
+      setError(
+        err instanceof Error ? err.message : "Failed to update your profile"
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading || !profile) {
+  if (loading) {
     return (
-      <>
-        <Navbar />
-        <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[#e8ff47]/30 border-t-[#e8ff47] animate-spin" />
+      <AppShell>
+        <div role="status" aria-live="polite" className="flex flex-col gap-24">
+          <div className="flex flex-col gap-8">
+            <Skeleton className="h-[38px] w-[240px] max-w-full" />
+            <Skeleton className="h-[22px] w-[380px] max-w-full" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-24">
+            <Skeleton className="lg:col-span-8 h-[360px] rounded-lg" />
+            <Skeleton className="lg:col-span-4 h-[240px] rounded-lg" />
+          </div>
+          <span className="sr-only">Loading your company profile…</span>
         </div>
-      </>
+      </AppShell>
     );
   }
 
-  return (
-    <>
-      <Navbar />
-      <main className="min-h-screen bg-[#0a0a0f] pt-24 pb-20 px-6">
-        <div className="max-w-2xl mx-auto">
-
-          <div className="flex items-center gap-4 mb-8">
-            <Link
-              href="/dashboard"
-              className="w-9 h-9 rounded-xl border border-white/10 flex items-center justify-center text-white/40 hover:text-white hover:border-white/30 transition-all"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-black text-white tracking-tight font-display">Company Profile</h1>
-              <p className="text-white/30 text-sm">Update your company information</p>
-            </div>
+  if (loadError || !profile) {
+    return (
+      <AppShell>
+        <div className="flex flex-col gap-24">
+          <div className="flex flex-col gap-4">
+            <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+              Company profile
+            </h1>
+            <p className="font-body text-body-md text-text-muted">
+              Information shown on every job listing you publish on Anywork.
+            </p>
           </div>
+          <ErrorState
+            title="Unable to load your company profile"
+            description={loadError ?? "Your company profile could not be found."}
+            onRetry={loadProfile}
+            action={{ label: "Back to dashboard", href: "/dashboard" }}
+          />
+        </div>
+      </AppShell>
+    );
+  }
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8">
-            <div className="flex items-center gap-4 mb-8 pb-8 border-b border-white/5">
-              <div className="w-14 h-14 rounded-2xl bg-[#e8ff47]/10 flex items-center justify-center">
-                <Building2 className="w-6 h-6 text-[#e8ff47]" />
-              </div>
-              <div>
-                <p className="text-white font-bold">{profile.company_name}</p>
-                <p className="text-white/30 text-sm">Employer Account</p>
-              </div>
-            </div>
+  const websiteLabel = profile.website?.replace(/^https?:\/\//, "");
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+  return (
+    <AppShell displayName={profile.company_name}>
+      <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-4">
+          <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+            Company profile
+          </h1>
+          <p className="font-body text-body-md text-text-muted">
+            Information shown on every job listing you publish on Anywork.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start">
+          <section className="lg:col-span-8 rounded-lg border border-border bg-surface p-24 shadow-sm">
+            <h2 className="mb-24 font-title text-title-lg text-text">
+              Organization details
+            </h2>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-24">
               <div>
-                <label className={labelClass}>Company Name</label>
-                <input
+                <label
+                  htmlFor="company-name"
+                  className="mb-8 block font-label text-label-lg text-text"
+                >
+                  Company name
+                </label>
+                <Input
+                  id="company-name"
                   type="text"
-                  value={profile.company_name}
-                  onChange={(e) => setProfile({ ...profile, company_name: e.target.value })}
-                  placeholder="Your Company Inc."
+                  value={profile.company_name ?? ""}
+                  onChange={(e) =>
+                    setProfile({ ...profile, company_name: e.target.value })
+                  }
+                  placeholder="Your company name"
+                  autoComplete="organization"
                   required
-                  className={inputClass}
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Company Description</label>
-                <textarea
-                  value={profile.company_description ?? ""}
-                  onChange={(e) => setProfile({ ...profile, company_description: e.target.value })}
-                  placeholder="Tell candidates what makes your company a great place to work…"
-                  rows={5}
-                  className={`${inputClass} resize-none leading-relaxed`}
-                />
-              </div>
-
-              <div>
-                <label className={labelClass}>Website</label>
-                <input
+                <label
+                  htmlFor="company-website"
+                  className="mb-8 block font-label text-label-lg text-text"
+                >
+                  Company website
+                </label>
+                <Input
+                  id="company-website"
                   type="url"
                   value={profile.website ?? ""}
-                  onChange={(e) => setProfile({ ...profile, website: e.target.value })}
+                  onChange={(e) =>
+                    setProfile({ ...profile, website: e.target.value })
+                  }
                   placeholder="https://yourcompany.com"
-                  className={inputClass}
+                  autoComplete="url"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="company-description"
+                  className="mb-8 block font-label text-label-lg text-text"
+                >
+                  About the company
+                </label>
+                <Textarea
+                  id="company-description"
+                  value={profile.company_description ?? ""}
+                  onChange={(e) =>
+                    setProfile({
+                      ...profile,
+                      company_description: e.target.value,
+                    })
+                  }
+                  placeholder="Tell candidates what your company does and what it's like to work there."
+                  rows={6}
                 />
               </div>
 
               {error && (
-                <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
+                <div
+                  role="alert"
+                  className="rounded-control border border-danger/30 bg-danger-subtle px-16 py-12 font-body text-body-md text-on-danger-subtle"
+                >
+                  {error}
+                </div>
               )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex items-center gap-2 px-7 py-3.5 bg-[#e8ff47] text-[#0a0a0f] font-black text-sm rounded-xl hover:bg-[#d4eb3a] disabled:opacity-50 transition-all"
-              >
-                {saving ? (
-                  <span className="w-4 h-4 rounded-full border-2 border-[#0a0a0f]/30 border-t-[#0a0a0f] animate-spin" />
-                ) : saved ? (
-                  <><Check className="w-4 h-4" /> Saved!</>
-                ) : (
-                  <><Save className="w-4 h-4" /> Save Changes</>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-12 border-t border-border pt-16">
+                <Button type="submit" disabled={saving}>
+                  <Icon name={saved ? "check" : "save"} size={18} />
+                  {saving
+                    ? "Saving…"
+                    : saved
+                      ? "Saved"
+                      : "Save company profile"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => {
+                    loadProfile();
+                    setError("");
+                  }}
+                >
+                  Discard
+                </Button>
+              </div>
             </form>
-          </div>
+          </section>
+
+          <aside
+            aria-label="Company card preview"
+            className="lg:col-span-4 rounded-lg border border-border bg-surface p-24 shadow-sm"
+          >
+            <p className="mb-16 font-label text-label-md uppercase tracking-wide text-text-muted">
+              Preview
+            </p>
+            <div className="flex items-center gap-12">
+              <span
+                aria-hidden="true"
+                className="flex h-48 w-48 shrink-0 items-center justify-center rounded-control bg-primary-subtle font-label text-label-lg text-on-primary-subtle"
+              >
+                {(profile.company_name || "?").slice(0, 2).toUpperCase()}
+              </span>
+              <h2 className="min-w-0 font-title text-title-lg text-text break-words">
+                {profile.company_name || "Your company"}
+              </h2>
+            </div>
+            {profile.company_description ? (
+              <p className="mt-16 font-body text-body-md text-text-muted whitespace-pre-line break-words">
+                {profile.company_description}
+              </p>
+            ) : (
+              <p className="mt-16 font-body text-body-md text-text-muted">
+                No company description added yet. Add one so candidates know
+                what you do.
+              </p>
+            )}
+            {profile.website && (
+              <p className="mt-16">
+                <a
+                  href={profile.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-8 font-label text-label-lg text-primary hover:underline break-all"
+                >
+                  <Icon name="open_in_new" size={16} />
+                  {websiteLabel || profile.website}
+                </a>
+              </p>
+            )}
+          </aside>
         </div>
-      </main>
-    </>
+      </div>
+    </AppShell>
   );
 }
+
+export default EmployerProfilePageContent;

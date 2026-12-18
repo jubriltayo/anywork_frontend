@@ -1,50 +1,190 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
+@config "../tailwind.config.ts";
 
-:root {
-  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
-  --font-display: var(--font-syne), system-ui, sans-serif;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  font-family: var(--font-sans);
+/* Self-hosted Material Symbols Outlined variable font (no runtime Google CSS) */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("/fonts/material-symbols-outlined.woff2") format("woff2");
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
+/* Design tokens (light) - source of truth: mockup anywork_design_system.md */
+:root,
+html.light {
+  color-scheme: light;
+
+  --radius-sm: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
+
+  --color-accent: #F59E0B;
+  --color-accent-foreground: #0F172A;
+  --color-success: #16A34A;
+  --color-success-foreground: #272727;
+  --color-success-subtle: #DCFCE7;
+  --color-on-success-subtle: #166534;
+  --color-warning: #D97706;
+  --color-warning-foreground: #2A2A2A;
+  --color-warning-subtle: #FEF3C7;
+  --color-on-warning-subtle: #92400E;
+  --color-danger: #DC2626;
+  --color-danger-foreground: #FFFFFF;
+  --color-danger-subtle: #FEE2E2;
+  --color-on-danger-subtle: #991B1B;
+  --color-info: #0284C7;
+  --color-info-foreground: #131313;
+  --color-info-subtle: #E0F2FE;
+  --color-on-info-subtle: #075985;
+
+  --color-primary: #0F766E;
+  --color-primary-hover: #115E59;
+  --color-primary-subtle: #F0FDFA;
+  --color-primary-foreground: #FFFFFF;
+  --color-on-primary-subtle: #115E59;
+  --color-link: #0F766E;
+
+  --color-bg: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F1F5F9;
+  --color-border: #E2E8F0;
+  --color-text: #0F172A;
+  --color-text-muted: #5B697E;
+  --color-placeholder: #94A3B8;
+  --color-ring: #0F766E;
+
+  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --shadow-modal: 0 1px 2px rgba(15, 23, 42, 0.1), 0 8px 24px rgba(15, 23, 42, 0.08);
 }
 
-/* Utility */
-.font-display {
-  font-family: var(--font-display);
+/* Dark mode (designed slate palette, not inverted) */
+html.dark {
+  color-scheme: dark;
+
+  --color-accent: #F59E0B;
+  --color-accent-foreground: #0F172A;
+  --color-success: #16A34A;
+  --color-success-foreground: #272727;
+  --color-success-subtle: #14532D;
+  --color-on-success-subtle: #BBF7D0;
+  --color-warning: #D97706;
+  --color-warning-foreground: #2A2A2A;
+  --color-warning-subtle: #451A03;
+  --color-on-warning-subtle: #FDE68A;
+  --color-danger: #DC2626;
+  --color-danger-foreground: #FFFFFF;
+  --color-danger-subtle: #450A0A;
+  --color-on-danger-subtle: #FECACA;
+  --color-info: #0284C7;
+  --color-info-foreground: #131313;
+  --color-info-subtle: #0C4A6E;
+  --color-on-info-subtle: #BAE6FD;
+
+  --color-primary: #2DD4BF;
+  --color-primary-hover: #14B8A6;
+  --color-primary-subtle: #134E4A;
+  --color-primary-foreground: #042F2E;
+  --color-on-primary-subtle: #CCFBF1;
+  --color-link: #2DD4BF;
+
+  --color-bg: #0B1120;
+  --color-surface: #111827;
+  --color-surface-subtle: #1F2937;
+  --color-border: #1F2937;
+  --color-text: #E5E7EB;
+  --color-text-muted: #9CA3AF;
+  --color-placeholder: #6B7280;
+  --color-ring: #2DD4BF;
+
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-modal: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #0a0a0f;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.15);
-  border-radius: 3px;
+/* Base */
+@layer base {
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+    --font-display: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+    --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--font-sans);
+    color: var(--color-text);
+    background: var(--color-bg);
+    line-height: 1.6;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    line-height: 1.25;
+    color: var(--color-text);
+  }
+  a { color: inherit; text-decoration: none; transition: color 150ms ease-out; }
+  button { background: none; border: none; padding: 0; margin: 0; cursor: pointer; color: inherit; font: inherit; }
+  button:disabled { pointer-events: none; opacity: 0.55; }
+  input, textarea, select { font: inherit; }
+  input::placeholder, textarea::placeholder { color: var(--color-placeholder); }
+  :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+  ::selection { background: var(--color-primary); color: var(--color-primary-foreground); }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 9999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
+
+  /* Material Symbols baseline */
+  .material-symbols-outlined {
+    font-family: "Material Symbols Outlined";
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    -webkit-font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
+    vertical-align: middle;
+  }
 }
 
-/* Selection */
-::selection {
-  background: rgba(232, 255, 71, 0.3);
-  color: white;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-/* Marquee animation */
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-33.333%); }
+/* Surface motion: enter 200ms, animate only opacity/transform */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-.animate-marquee {
-  animation: marquee 30s linear infinite;
+@keyframes drawer-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
 }
+@keyframes drawer-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.drawer-overlay { animation: fade-in 200ms cubic-bezier(0.2, 0, 0, 1); }
+.drawer-enter-left { animation: drawer-in-left 200ms cubic-bezier(0.2, 0, 0, 1); }
+.drawer-enter-right { animation: drawer-in-right 200ms cubic-bezier(0.2, 0, 0, 1); }
+.modal-enter { animation: modal-in 200ms cubic-bezier(0.2, 0, 0, 1); }

@@ -1,121 +1,204 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Navbar } from "@/components/layout/navbar";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { AnalyticsService } from "@/lib/services/analytics";
-import type { Analytics } from "@/lib/types/api";
-import Link from "next/link";
-import { ArrowLeft, Eye, FileText, TrendingUp, BarChart3 } from "lucide-react";
+import { EmployerService } from "@/lib/services/employer";
+import type { Analytics, Job } from "@/lib/types/api";
+import { AppShell } from "@/components/layout/app-shell";
+import { Icon } from "@/components/ui/icon";
+import { StatCard } from "@/components/ui/stat-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/lib/utils";
 
 export default function AnalyticsPage() {
   const { requireAuth } = useAuth();
   const [analytics, setAnalytics] = useState<Analytics[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadAnalytics = useCallback(async () => {
     if (!requireAuth()) return;
-    (async () => {
-      try {
-        const res = await AnalyticsService.getAnalytics();
-        setAnalytics(res.results);
-      } catch (err) {
-        console.error("Failed to load analytics:", err);
-      } finally {
-        setLoading(false);
-      }
-    })();
+    setLoading(true);
+    setError(null);
+    try {
+      const [res, jobsRes] = await Promise.all([
+        AnalyticsService.getAnalytics(),
+        EmployerService.getJobs(),
+      ]);
+      setAnalytics(res.results ?? []);
+      setJobs(jobsRes ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load analytics"
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [requireAuth]);
 
-  const totalViews = analytics.reduce((sum, a) => sum + a.views, 0);
-  const totalApps = analytics.reduce((sum, a) => sum + a.applications, 0);
-  const convRate = totalViews > 0 ? ((totalApps / totalViews) * 100).toFixed(1) : "0.0";
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
+
+  const totals = useMemo(() => {
+    const views = analytics.reduce((sum, a) => sum + a.views, 0);
+    const applications = analytics.reduce(
+      (sum, a) => sum + a.applications,
+      0
+    );
+    const jobs = new Set(analytics.map((a) => a.job)).size;
+    const rate =
+      views > 0 ? ((applications / views) * 100).toFixed(1) : "0.0";
+    return { views, applications, jobs, rate };
+  }, [analytics]);
+
+  const sorted = useMemo(
+    () =>
+      [...analytics].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      ),
+    [analytics]
+  );
 
   return (
-    <>
-      <Navbar />
-      <main className="min-h-screen bg-[#0a0a0f] pt-24 pb-20 px-6">
-        <div className="max-w-4xl mx-auto">
+    <AppShell>
+      <div className="flex flex-col gap-32">
+        <div className="flex flex-col gap-4">
+          <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+            Analytics
+          </h1>
+          <p className="font-body text-body-md text-text-muted">
+            Daily job views and applications recorded for your listings.
+          </p>
+        </div>
 
-          <div className="flex items-center gap-4 mb-8">
-            <Link
-              href="/dashboard"
-              className="w-9 h-9 rounded-xl border border-white/10 flex items-center justify-center text-white/40 hover:text-white hover:border-white/30 transition-all"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-black text-white tracking-tight font-display">Analytics</h1>
-              <p className="text-white/30 text-sm">Job performance and candidate engagement</p>
+        {loading ? (
+          <div role="status" aria-live="polite" className="flex flex-col gap-24">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-[116px] rounded-lg" />
+              ))}
             </div>
+            <Skeleton className="h-[320px] rounded-lg" />
+            <span className="sr-only">Loading analytics…</span>
           </div>
-
-          {loading ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="h-28 rounded-2xl border border-white/5 bg-white/[0.02] animate-pulse" />
-                ))}
+        ) : error ? (
+          <ErrorState
+            title="Unable to load analytics"
+            description={error}
+            onRetry={loadAnalytics}
+            action={{ label: "Back to dashboard", href: "/dashboard" }}
+          />
+        ) : (
+          <>
+            <section aria-label="Key metrics">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+                <StatCard
+                  title="Job views"
+                  value={totals.views.toLocaleString()}
+                  icon={<Icon name="visibility" size={20} />}
+                />
+                <StatCard
+                  title="Applications"
+                  value={totals.applications.toLocaleString()}
+                  icon={<Icon name="assignment" size={20} />}
+                />
+                <StatCard
+                  title="Apply rate"
+                  value={`${totals.rate}%`}
+                  subtitle="Applications per view"
+                  icon={<Icon name="trending_up" size={20} />}
+                />
+                <StatCard
+                  title="Roles tracked"
+                  value={totals.jobs}
+                  icon={<Icon name="work" size={20} />}
+                />
               </div>
-              <div className="h-64 rounded-2xl border border-white/5 bg-white/[0.02] animate-pulse" />
-            </div>
-          ) : (
-            <>
-              {/* Summary KPIs */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                {[
-                  { label: "Total Views", value: totalViews.toLocaleString(), icon: Eye },
-                  { label: "Total Applications", value: totalApps, icon: FileText },
-                  { label: "Conversion Rate", value: `${convRate}%`, icon: TrendingUp, accent: true },
-                ].map(({ label, value, icon: Icon, accent }) => (
-                  <div
-                    key={label}
-                    className={`rounded-2xl border p-6 ${accent ? "bg-[#e8ff47]/5 border-[#e8ff47]/20" : "bg-white/[0.03] border-white/10"}`}
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center mb-4">
-                      <Icon className={`w-4 h-4 ${accent ? "text-[#e8ff47]" : "text-white/30"}`} />
-                    </div>
-                    <p className={`text-3xl font-black font-display ${accent ? "text-[#e8ff47]" : "text-white"}`}>{value}</p>
-                    <p className="text-white/40 text-sm mt-1">{label}</p>
-                  </div>
-                ))}
+            </section>
+
+            <section
+              aria-labelledby="daily-breakdown-heading"
+              className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
+            >
+              <div className="flex items-center gap-12 border-b border-border px-24 py-16">
+                <Icon name="bar_chart" size={20} className="text-text-muted" />
+                <h2
+                  id="daily-breakdown-heading"
+                  className="font-title text-title-lg text-text"
+                >
+                  Daily breakdown
+                </h2>
               </div>
 
-              {/* Table */}
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
-                <div className="flex items-center gap-3 px-6 py-5 border-b border-white/10">
-                  <BarChart3 className="w-4 h-4 text-white/40" />
-                  <h2 className="text-white font-bold">Daily Breakdown</h2>
+              {sorted.length === 0 ? (
+                <div className="p-24">
+                  <EmptyState
+                    icon={<Icon name="bar_chart" size={24} />}
+                    title="No analytics data yet"
+                    description="Daily view and application counts will appear here once candidates start viewing your listings."
+                    action={{
+                      label: "Manage job listings",
+                      href: "/dashboard/employer/jobs",
+                    }}
+                  />
                 </div>
-
-                {analytics.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-20 text-center">
-                    <BarChart3 className="w-10 h-10 text-white/10 mb-3" />
-                    <p className="text-white/30 text-sm">No analytics data yet</p>
-                    <p className="text-white/20 text-xs mt-1">Data appears once your jobs receive views</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
+              ) : (
+                <>
+                  <div className="hidden overflow-x-auto lg:block">
+                    <table className="w-full text-left">
                       <thead>
-                        <tr className="border-b border-white/5">
-                          {["Date", "Views", "Applications", "Conversion"].map((h) => (
-                            <th key={h} className="text-left px-6 py-3 text-white/25 text-xs font-semibold uppercase tracking-wider">{h}</th>
+                        <tr className="border-b border-border bg-surface-subtle/60">
+                          {[
+                            "Date",
+                            "Role",
+                            "Views",
+                            "Applications",
+                            "Apply rate",
+                          ].map((heading) => (
+                            <th
+                              key={heading}
+                              scope="col"
+                              className="whitespace-nowrap px-24 py-12 font-label text-label-md uppercase tracking-wide text-text-muted"
+                            >
+                              {heading}
+                            </th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
-                        {analytics.map((item) => {
-                          const conv = item.views > 0 ? ((item.applications / item.views) * 100).toFixed(1) : "0.0";
+                      <tbody className="divide-y divide-border">
+                        {sorted.map((item) => {
+                          const rate =
+                            item.views > 0
+                              ? (
+                                  (item.applications / item.views) *
+                                  100
+                                ).toFixed(1)
+                              : "0.0";
                           return (
-                            <tr key={item.analytics_id} className="hover:bg-white/[0.02] transition-colors">
-                              <td className="px-6 py-4 text-white/50 text-sm">{new Date(item.date).toLocaleDateString()}</td>
-                              <td className="px-6 py-4 text-white text-sm font-semibold">{item.views}</td>
-                              <td className="px-6 py-4 text-white text-sm font-semibold">{item.applications}</td>
-                              <td className="px-6 py-4">
-                                <span className={`text-sm font-bold ${parseFloat(conv) > 5 ? "text-[#e8ff47]" : "text-white/30"}`}>
-                                  {conv}%
-                                </span>
+                            <tr
+                              key={item.analytics_id}
+                              className="transition-colors duration-150 ease-out hover:bg-surface-subtle/50"
+                            >
+                              <td className="whitespace-nowrap px-24 py-16 font-body text-body-md text-text-muted">
+                                {formatDate(item.date)}
+                              </td>
+                              <td className="whitespace-nowrap px-24 py-16 font-title text-title-md text-text">
+                                {jobs.find((job) => job.job_id === item.job)
+                                  ?.title ?? `#${item.job.slice(0, 8)}`}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text tabular-nums">
+                                {item.views.toLocaleString()}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text tabular-nums">
+                                {item.applications.toLocaleString()}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text-muted tabular-nums">
+                                {rate}%
                               </td>
                             </tr>
                           );
@@ -123,12 +206,60 @@ export default function AnalyticsPage() {
                       </tbody>
                     </table>
                   </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </main>
-    </>
+
+                  <ul className="divide-y divide-border lg:hidden">
+                    {sorted.map((item) => {
+                      const rate =
+                        item.views > 0
+                          ? ((item.applications / item.views) * 100).toFixed(1)
+                          : "0.0";
+                      return (
+                        <li key={item.analytics_id} className="px-16 py-12">
+                          <div className="flex items-start justify-between gap-12">
+                            <h3 className="min-w-0 break-words font-title text-title-md text-text">
+                              {jobs.find((job) => job.job_id === item.job)
+                                ?.title ?? `#${item.job.slice(0, 8)}`}
+                            </h3>
+                            <span className="shrink-0 whitespace-nowrap font-body text-body-xs text-text-muted">
+                              {formatDate(item.date)}
+                            </span>
+                          </div>
+                          <dl className="mt-8 grid grid-cols-3 gap-8">
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Views
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text tabular-nums">
+                                {item.views.toLocaleString()}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Applications
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text tabular-nums">
+                                {item.applications.toLocaleString()}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Apply rate
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text-muted tabular-nums">
+                                {rate}%
+                              </dd>
+                            </div>
+                          </dl>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </AppShell>
   );
 }

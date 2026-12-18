@@ -5,11 +5,34 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthService } from "@/lib/services/auth";
-import { Mail, Lock, ArrowRight, Eye, EyeOff, Briefcase, User, Building2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { AuthBrandPanel } from "@/components/auth/auth-brand-panel";
+import { cn } from "@/lib/utils";
+
+type Role = "job_seeker" | "employer";
+
+const ROLE_OPTIONS: Record<
+  Role,
+  { label: string; description: string; icon: string }
+> = {
+  job_seeker: {
+    label: "Looking for work",
+    description: "Find and apply to open roles",
+    icon: "person_search",
+  },
+  employer: {
+    label: "Hiring talent",
+    description: "Post jobs and review applicants",
+    icon: "apartment",
+  },
+};
 
 export function RegisterPageContent() {
   const router = useRouter();
-  const [role, setRole] = useState<"job_seeker" | "employer">("employer");
+  const [role, setRole] = useState<Role>("job_seeker");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -25,12 +48,18 @@ export function RegisterPageContent() {
     e.preventDefault();
     setError("");
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    let clientError: string | null = null;
+    if (!email) clientError = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      clientError = "Enter a valid email address";
+    else if (!password) clientError = "Password is required";
+    else if (password.length < 8)
+      clientError = "Password must be at least 8 characters";
+    else if (password !== confirmPassword)
+      clientError = "Passwords do not match";
+
+    if (clientError) {
+      setError(clientError);
       return;
     }
 
@@ -50,180 +79,272 @@ export function RegisterPageContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex flex-col justify-center px-6 py-16">
-      <div className="max-w-lg mx-auto w-full">
-        {/* Logo */}
-        <Link href="/" className="inline-flex items-center gap-2 mb-10 group">
-          <div className="w-8 h-8 rounded-lg bg-[#e8ff47] flex items-center justify-center">
-            <span className="text-[#0a0a0f] font-black text-sm">AW</span>
-          </div>
-          <span className="text-white font-bold text-lg">AnyWork</span>
-        </Link>
-
-        <h1 className="text-3xl font-black text-white tracking-tight font-display mb-2">
-          Create your account
-        </h1>
-        <p className="text-white/40 mb-10">
-          Join AnyWork and start in minutes
-        </p>
-
-        {/* Role toggle */}
-        <div className="grid grid-cols-2 gap-3 mb-8">
-          <button
-            type="button"
-            onClick={() => setRole("job_seeker")}
-            className={`flex items-center gap-3 px-5 py-4 rounded-xl border transition-all text-left ${
-              role === "job_seeker"
-                ? "border-[#e8ff47]/50 bg-[#e8ff47]/5"
-                : "border-white/10 bg-white/[0.02] hover:bg-white/[0.04]"
-            }`}
+    <div className="bg-bg dark:bg-dark-background min-h-screen grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Column: Role-First Registration Form */}
+      <main className="lg:col-span-6 flex flex-col justify-between p-24 sm:p-32 lg:p-64 bg-surface dark:bg-dark-surface">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/"
+            className="flex items-center gap-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
+            aria-label="Anywork home"
           >
-            <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-              role === "job_seeker" ? "bg-[#e8ff47]/15" : "bg-white/5"
-            }`}>
-              <User className={`w-4 h-4 ${role === "job_seeker" ? "text-[#e8ff47]" : "text-white/30"}`} />
-            </div>
-            <div>
-              <p className={`text-sm font-bold ${role === "job_seeker" ? "text-white" : "text-white/50"}`}>
-                Job Seeker
-              </p>
-              <p className="text-white/30 text-xs">Find your next role</p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setRole("employer")}
-            className={`flex items-center gap-3 px-5 py-4 rounded-xl border transition-all text-left ${
-              role === "employer"
-                ? "border-[#e8ff47]/50 bg-[#e8ff47]/5"
-                : "border-white/10 bg-white/[0.02] hover:bg-white/[0.04]"
-            }`}
-          >
-            <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-              role === "employer" ? "bg-[#e8ff47]/15" : "bg-white/5"
-            }`}>
-              <Building2 className={`w-4 h-4 ${role === "employer" ? "text-[#e8ff47]" : "text-white/30"}`} />
-            </div>
-            <div>
-              <p className={`text-sm font-bold ${role === "employer" ? "text-white" : "text-white/50"}`}>
-                Employer
-              </p>
-              <p className="text-white/30 text-xs">Hire top talent</p>
-            </div>
-          </button>
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 32 32"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+              className="text-primary dark:text-dark-primary shrink-0"
+            >
+              <path
+                d="M7 26L16 6L25 26"
+                stroke="currentColor"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <line
+                x1="10.5"
+                y1="19"
+                x2="21.5"
+                y2="19"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+              <circle cx="10.5" cy="19" r="2.6" className="fill-accent" />
+              <circle cx="21.5" cy="19" r="2.6" fill="currentColor" />
+            </svg>
+            <span className="font-headline text-title-lg text-text tracking-tight">
+              Anywork
+            </span>
+          </Link>
+          <ThemeToggle />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Email */}
-          <div>
-            <label className="block text-white/60 text-xs font-semibold uppercase tracking-widest mb-2">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                required
-                className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-3.5 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-[#e8ff47]/50 focus:bg-white/[0.07] transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Password */}
-          <div>
-            <label className="block text-white/60 text-xs font-semibold uppercase tracking-widest mb-2">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min. 8 characters"
-                required
-                className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-12 py-3.5 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-[#e8ff47]/50 focus:bg-white/[0.07] transition-all"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-white/20 hover:text-white/50 transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Confirm password */}
-          <div>
-            <label className="block text-white/60 text-xs font-semibold uppercase tracking-widest mb-2">
-              Confirm Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-              <input
-                type={showPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat your password"
-                required
-                className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-3.5 text-white text-sm placeholder:text-white/20 focus:outline-none focus:border-[#e8ff47]/50 focus:bg-white/[0.07] transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Role context hint */}
-          <div className="flex items-start gap-3 px-4 py-3.5 rounded-xl bg-white/[0.03] border border-white/5">
-            {role === "employer" ? (
-              <Briefcase className="w-4 h-4 text-[#e8ff47] mt-0.5 shrink-0" />
-            ) : (
-              <User className="w-4 h-4 text-[#e8ff47] mt-0.5 shrink-0" />
-            )}
-            <p className="text-white/40 text-xs leading-relaxed">
-              {role === "employer"
-                ? "You'll be able to post jobs, review applications, and manage your company profile from the employer dashboard."
-                : "You'll be able to browse jobs, upload your resume, and track all your applications in one place."}
+        <div className="w-full max-w-md mx-auto my-48 flex flex-col gap-24">
+          <div className="flex flex-col gap-4">
+            <h1 className="font-headline text-headline-lg-mobile md:text-headline-md text-text">
+              Create your account
+            </h1>
+            <p className="font-body text-body-md text-text-muted">
+              Choose how you want to use Anywork.
             </p>
           </div>
 
-          {/* Error */}
-          {error && (
-            <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-              {error}
-            </div>
-          )}
-
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="group w-full flex items-center justify-center gap-2 px-6 py-4 bg-[#e8ff47] text-[#0a0a0f] font-black rounded-xl hover:bg-[#d4eb3a] disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm"
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-16"
+            noValidate
           >
-            {loading ? (
-              <span className="flex items-center gap-2">
-                <span className="w-4 h-4 rounded-full border-2 border-[#0a0a0f]/30 border-t-[#0a0a0f] animate-spin" />
-                Creating account…
-              </span>
-            ) : (
-              <>
-                Create Account
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-              </>
-            )}
-          </button>
-        </form>
+            {/* Step 1: Role Choice Cards */}
+            <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+              <legend className="sr-only">Account role</legend>
+              {(Object.keys(ROLE_OPTIONS) as Role[]).map((key) => {
+                const opt = ROLE_OPTIONS[key];
+                const selected = role === key;
+                return (
+                  <label
+                    key={key}
+                    className={cn(
+                      "cursor-pointer rounded-card p-16 flex flex-col gap-4 transition-colors duration-150 ease-out focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-surface",
+                      selected
+                        ? "border-2 border-primary bg-primary-subtle"
+                        : "border border-border bg-surface hover:border-primary"
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="role"
+                      value={key}
+                      checked={selected}
+                      onChange={() => setRole(key)}
+                      className="sr-only"
+                    />
+                    <div className="flex items-center justify-between">
+                      <Icon
+                        name={opt.icon}
+                        size={22}
+                        className={cn(
+                          selected
+                            ? "text-on-primary-subtle"
+                            : "text-text-muted"
+                        )}
+                      />
+                      {selected && (
+                        <Icon
+                          name="check_circle"
+                          size={18}
+                          className="text-on-primary-subtle"
+                        />
+                      )}
+                    </div>
+                    <span className="font-title text-title-md text-text">
+                      {opt.label}
+                    </span>
+                    <span
+                      className={cn(
+                        "font-label text-label-sm",
+                        selected
+                          ? "text-on-primary-subtle"
+                          : "text-text-muted"
+                      )}
+                    >
+                      {opt.description}
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
 
-        <p className="text-white/30 text-sm mt-8 text-center">
-          Already have an account?{" "}
-          <Link href="/login" className="text-[#e8ff47] font-semibold hover:underline">
-            Sign in
-          </Link>
+            {/* Email */}
+            <label className="flex flex-col gap-4">
+              <span className="font-label text-label-lg text-text">
+                Email address
+              </span>
+              <div className="relative flex items-center">
+                <Icon
+                  name="mail"
+                  size={20}
+                  className="absolute left-16 text-text-muted pointer-events-none"
+                />
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="pl-[42px]"
+                />
+              </div>
+            </label>
+
+            {/* Password */}
+            <div className="flex flex-col gap-4">
+              <label
+                htmlFor="reg-password"
+                className="font-label text-label-lg text-text"
+              >
+                Password
+              </label>
+              <div className="relative flex items-center">
+                <Icon
+                  name="lock"
+                  size={20}
+                  className="absolute left-16 text-text-muted pointer-events-none"
+                />
+                <Input
+                  id="reg-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  className="pl-[42px] pr-48"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 inline-flex items-center justify-center w-[44px] h-[44px] rounded-control text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 ease-out"
+                >
+                  <Icon
+                    name={showPassword ? "visibility_off" : "visibility"}
+                    size={20}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Confirm password */}
+            <div className="flex flex-col gap-4">
+              <label
+                htmlFor="reg-confirm-password"
+                className="font-label text-label-lg text-text"
+              >
+                Confirm password
+              </label>
+              <div className="relative flex items-center">
+                <Icon
+                  name="lock"
+                  size={20}
+                  className="absolute left-16 text-text-muted pointer-events-none"
+                />
+                <Input
+                  id="reg-confirm-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="Repeat your password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  className="pl-[42px]"
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-8 rounded-control border border-danger/30 bg-danger-subtle p-12 font-body text-body-md text-on-danger-subtle"
+              >
+                <Icon name="error" size={20} className="shrink-0 mt-1" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              disabled={loading}
+              className="mt-8 w-full"
+            >
+              {loading ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="w-[16px] h-[16px] rounded-full border-2 border-primary-foreground border-t-transparent animate-spin"
+                  />
+                  Creating account…
+                </>
+              ) : (
+                <>
+                  Create account
+                  <Icon name="arrow_forward" size={20} />
+                </>
+              )}
+            </Button>
+          </form>
+
+          <p className="font-body text-body-md text-text-muted text-center">
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              className="font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
+
+        <p className="font-label text-label-sm text-text-muted">
+          © {new Date().getFullYear()} Anywork. All rights reserved.
         </p>
-      </div>
+      </main>
+
+      <AuthBrandPanel
+        badge="Built for clarity"
+        title="Join job seekers and hiring teams on Anywork."
+        description="Whether you are looking for your next role or building a distributed product team, start in under two minutes."
+        imageSrc="/images/employer-team.jpg"
+        imageAlt="Hiring team collaborating around a table"
+      />
     </div>
   );
 }
+
+export default RegisterPageContent;

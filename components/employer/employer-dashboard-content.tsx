@@ -1,288 +1,487 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { EmployerService } from "@/lib/services/employer";
 import { AnalyticsService } from "@/lib/services/analytics";
-import type { Employer, Job, Analytics } from "@/lib/types/api";
-import Link from "next/link";
-import {
-  Briefcase, Users, BarChart3, Plus, ArrowRight,
-  TrendingUp, Eye, FileText, Building2, ExternalLink,
-  ChevronRight,
-} from "lucide-react";
+import type { Analytics, Employer, Job } from "@/lib/types/api";
+import { AppShell } from "@/components/layout/app-shell";
+import { Icon } from "@/components/ui/icon";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { StatCard } from "@/components/ui/stat-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/lib/utils";
 
-export function EmployerDashboardContent() {
+function isJobClosed(job: Job): boolean {
+  return (
+    !job.is_active ||
+    (Boolean(job.expires_at) && new Date(job.expires_at) < new Date())
+  );
+}
+
+interface EmployerDashboardContentProps {
+  initialProfile?: Employer | null;
+}
+
+export function EmployerDashboardContent({
+  initialProfile = null,
+}: EmployerDashboardContentProps) {
   const { requireAuth, user } = useAuth();
-  const [profile, setProfile] = useState<Employer | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "employer") router.push("/dashboard");
+  }, [user, router]);
+
+  const [profile, setProfile] = useState<Employer | null>(initialProfile);
   const [analytics, setAnalytics] = useState<Analytics[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadDashboardData = useCallback(async () => {
     if (!requireAuth() || !user) return;
+    setLoading(true);
+    setError(null);
     try {
       const [profileRes, analyticsRes, jobsRes] = await Promise.all([
-        EmployerService.getProfile(user.user_id),
+        profile
+          ? Promise.resolve(profile)
+          : EmployerService.getProfile(user.user_id),
         AnalyticsService.getAnalytics(),
         EmployerService.getJobs(),
       ]);
-      setProfile(profileRes);
-      setAnalytics(analyticsRes.results);
-      setJobs(jobsRes);
+      if (profileRes) setProfile(profileRes);
+      setAnalytics(analyticsRes.results ?? []);
+      setJobs(jobsRes ?? []);
     } catch (err) {
-      console.error("Failed to load dashboard data:", err);
+      setError(
+        err instanceof Error ? err.message : "Failed to load your dashboard"
+      );
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requireAuth, user]);
 
-  useEffect(() => { loadDashboardData(); }, [loadDashboardData]);
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
+
+  const displayName =
+    profile?.company_name || user?.email?.split("@")[0] || "Employer";
+
+  const totalViews = analytics.reduce((sum, a) => sum + a.views, 0);
+  const totalApplications = analytics.reduce(
+    (sum, a) => sum + a.applications,
+    0
+  );
+  const activeJobs = jobs.filter((j) => !isJobClosed(j));
+  const applyRate =
+    totalViews > 0 ? ((totalApplications / totalViews) * 100).toFixed(1) : "0.0";
+
+  const recentAnalytics = Array.from(
+    analytics
+      .reduce((byDate, item) => {
+        const key = item.date;
+        const existing = byDate.get(key) ?? {
+          date: key,
+          views: 0,
+          applications: 0,
+        };
+        existing.views += item.views;
+        existing.applications += item.applications;
+        byDate.set(key, existing);
+        return byDate;
+      }, new Map<string, { date: string; views: number; applications: number }>())
+      .values()
+  )
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 5);
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-8 h-8 rounded-full border-2 border-[#e8ff47]/30 border-t-[#e8ff47] animate-spin" />
-          <p className="text-white/30 text-sm">Loading dashboard…</p>
+      <AppShell displayName={displayName}>
+        <div role="status" aria-live="polite" className="flex flex-col gap-32">
+          <div className="flex flex-col gap-8">
+            <Skeleton className="h-[38px] w-[280px] max-w-full" />
+            <Skeleton className="h-[22px] w-[420px] max-w-full" />
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[116px] rounded-lg" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-24">
+            <Skeleton className="lg:col-span-7 h-[320px] rounded-lg" />
+            <Skeleton className="lg:col-span-5 h-[320px] rounded-lg" />
+          </div>
+          <span className="sr-only">Loading your dashboard…</span>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
-  const totalViews = analytics.reduce((sum, a) => sum + a.views, 0);
-  const totalApplications = analytics.reduce((sum, a) => sum + a.applications, 0);
-  const activeJobs = jobs.filter((j) => j.is_active).length;
-  const conversionRate = totalViews > 0 ? ((totalApplications / totalViews) * 100).toFixed(1) : "0.0";
-
   return (
-    <div className="space-y-8">
-      {/* Welcome bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-white/40 text-sm mb-1">Welcome back</p>
-          <h1 className="text-2xl font-black text-white tracking-tight font-display">
-            {profile?.company_name ?? user?.email ?? "Employer"}
-          </h1>
-        </div>
-        <Link
-          href="/dashboard/employer/jobs/new"
-          className="group inline-flex items-center gap-2 px-5 py-2.5 bg-[#e8ff47] text-[#0a0a0f] font-bold text-sm rounded-xl hover:bg-[#d4eb3a] transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          Post a Job
-          <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-        </Link>
-      </div>
-
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Active Jobs", value: activeJobs, icon: Briefcase, accent: false },
-          { label: "Total Views", value: totalViews.toLocaleString(), icon: Eye, accent: false },
-          { label: "Applications", value: totalApplications, icon: Users, accent: false },
-          { label: "Conversion", value: `${conversionRate}%`, icon: TrendingUp, accent: true },
-        ].map(({ label, value, icon: Icon, accent }) => (
-          <div
-            key={label}
-            className={`rounded-2xl border p-6 ${
-              accent
-                ? "bg-[#e8ff47]/5 border-[#e8ff47]/20"
-                : "bg-white/[0.03] border-white/10"
-            }`}
-          >
-            <div className="flex items-start justify-between mb-4">
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-                accent ? "bg-[#e8ff47]/15" : "bg-white/5"
-              }`}>
-                <Icon className={`w-4 h-4 ${accent ? "text-[#e8ff47]" : "text-white/50"}`} />
-              </div>
-            </div>
-            <p className={`text-3xl font-black font-display ${accent ? "text-[#e8ff47]" : "text-white"}`}>
-              {value}
+    <AppShell displayName={displayName}>
+      <div className="flex flex-col gap-32">
+        <div className="flex flex-col gap-16 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-4">
+            <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+              Hiring dashboard
+            </h1>
+            <p className="font-body text-body-md text-text-muted">
+              Review active roles and track how candidates are engaging with{" "}
+              {displayName}.
             </p>
-            <p className="text-white/40 text-sm mt-1">{label}</p>
           </div>
-        ))}
-      </div>
-
-      {/* Main grid */}
-      <div className="grid lg:grid-cols-3 gap-6">
-
-        {/* Recent jobs — spans 2 cols */}
-        <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
-            <div className="flex items-center gap-3">
-              <Briefcase className="w-4 h-4 text-white/40" />
-              <h2 className="text-white font-bold">Your Job Postings</h2>
-            </div>
-            <Link
-              href="/dashboard/employer/jobs"
-              className="flex items-center gap-1 text-[#e8ff47] text-xs font-semibold hover:underline"
-            >
-              View all <ChevronRight className="w-3 h-3" />
+          <Button asChild className="w-full sm:w-auto shrink-0">
+            <Link href="/dashboard/employer/jobs/new">
+              <Icon name="add" size={18} />
+              Post a job
             </Link>
-          </div>
+          </Button>
+        </div>
 
-          {jobs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-                <Briefcase className="w-6 h-6 text-white/20" />
+        {error ? (
+          <ErrorState
+            title="Unable to load your dashboard"
+            description={error}
+            onRetry={loadDashboardData}
+            action={{ label: "Manage jobs", href: "/dashboard/employer/jobs" }}
+          />
+        ) : (
+          <>
+            <section aria-label="Hiring summary">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+                <StatCard
+                  title="Active jobs"
+                  value={activeJobs.length}
+                  icon={<Icon name="work" size={20} />}
+                />
+                <StatCard
+                  title="Job views"
+                  value={totalViews.toLocaleString()}
+                  icon={<Icon name="visibility" size={20} />}
+                />
+                <StatCard
+                  title="Applications"
+                  value={totalApplications.toLocaleString()}
+                  icon={<Icon name="people" size={20} />}
+                />
+                <StatCard
+                  title="Apply rate"
+                  value={`${applyRate}%`}
+                  subtitle="Applications per view"
+                  icon={<Icon name="trending_up" size={20} />}
+                />
               </div>
-              <p className="text-white/40 text-sm mb-4">No jobs posted yet</p>
-              <Link
-                href="/dashboard/employer/jobs/new"
-                className="px-5 py-2.5 bg-[#e8ff47] text-[#0a0a0f] font-bold text-sm rounded-xl hover:bg-[#d4eb3a] transition-all"
+            </section>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start">
+              <section
+                aria-labelledby="employer-jobs-heading"
+                className="lg:col-span-7 rounded-lg border border-border bg-surface shadow-sm overflow-hidden"
               >
-                Post Your First Job
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-white/5">
-              {jobs.slice(0, 5).map((job) => (
-                <div key={job.job_id} className="flex items-center justify-between px-6 py-4 hover:bg-white/[0.03] transition-colors group">
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
-                      <Briefcase className="w-4 h-4 text-white/30" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-white text-sm font-semibold truncate">{job.title}</p>
-                      <p className="text-white/30 text-xs capitalize">{job.job_type?.replace("-", " ")}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                      job.is_active
-                        ? "bg-[#e8ff47]/10 text-[#e8ff47]"
-                        : "bg-white/5 text-white/30"
-                    }`}>
-                      {job.is_active ? "Active" : "Closed"}
-                    </span>
-                    <Link
-                      href={`/dashboard/employer/jobs/${job.job_id}`}
-                      className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center transition-all"
-                    >
-                      <ExternalLink className="w-3 h-3 text-white/60" />
-                    </Link>
-                  </div>
+                <div className="flex items-center justify-between gap-16 border-b border-border px-24 py-16">
+                  <h2
+                    id="employer-jobs-heading"
+                    className="font-title text-title-lg text-text"
+                  >
+                    Your job listings
+                  </h2>
+                  <Link
+                    href="/dashboard/employer/jobs"
+                    className="inline-flex min-h-[44px] items-center gap-4 rounded-control font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    View all <Icon name="arrow_forward" size={16} />
+                  </Link>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {/* Right column */}
-        <div className="space-y-6">
+                {jobs.length === 0 ? (
+                  <div className="p-24">
+                    <EmptyState
+                      title="No jobs posted yet"
+                      description="Post your first role to start receiving applications."
+                      action={{
+                        label: "Post a job",
+                        href: "/dashboard/employer/jobs/new",
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {jobs.slice(0, 5).map((job) => {
+                      const closed = isJobClosed(job);
+                      return (
+                        <li key={job.job_id}>
+                          <div className="flex flex-col gap-8 px-24 py-16 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="font-title text-title-md text-text truncate">
+                                <Link
+                                  href={`/dashboard/employer/jobs/${job.job_id}`}
+                                  className="hover:text-primary transition-colors duration-150 ease-out"
+                                >
+                                  {job.title}
+                                </Link>
+                              </p>
+                              <p className="mt-2 font-body text-body-sm text-text-muted">
+                                {job.location?.city ?? "Location not listed"} ·{" "}
+                                {job.expires_at
+                                  ? `Closes ${formatDate(job.expires_at)}`
+                                  : "No closing date"}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-8 shrink-0">
+                              <Badge
+                                variant={
+                                  closed ? "subtle" : "success-subtle"
+                                }
+                              >
+                                {closed ? "Closed" : "Active"}
+                              </Badge>
+                              <Link
+                                href={`/jobs/${job.job_id}`}
+                                aria-label={`View public listing for ${job.title}`}
+                                className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-control text-text-muted hover:bg-surface-subtle hover:text-primary transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                              >
+                                <Icon name="open_in_new" size={18} />
+                              </Link>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
 
-          {/* Quick actions */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
-            <div className="px-6 py-5 border-b border-white/10">
-              <h2 className="text-white font-bold">Quick Actions</h2>
+              <aside className="lg:col-span-5 flex flex-col gap-24">
+                <section className="rounded-lg border border-border bg-surface shadow-sm overflow-hidden">
+                  <div className="border-b border-border px-24 py-16">
+                    <h2 className="font-title text-title-md text-text">
+                      Quick actions
+                    </h2>
+                  </div>
+                  <nav
+                    aria-label="Employer shortcuts"
+                    className="flex flex-col gap-4 p-12"
+                  >
+                    {[
+                      {
+                        label: "Review applications",
+                        href: "/dashboard/employer/applications",
+                        icon: "people",
+                      },
+                      {
+                        label: "View analytics",
+                        href: "/dashboard/analytics",
+                        icon: "bar_chart",
+                      },
+                      {
+                        label: "Edit company profile",
+                        href: "/dashboard/employer/profile",
+                        icon: "business",
+                      },
+                      {
+                        label: "Post a new role",
+                        href: "/dashboard/employer/jobs/new",
+                        icon: "add",
+                      },
+                    ].map(({ label, href, icon }) => (
+                      <Link
+                        key={label}
+                        href={href}
+                        className="group flex min-h-[44px] items-center gap-12 rounded-control px-12 py-8 font-body text-body-md text-text-muted hover:bg-surface-subtle hover:text-primary transition-colors duration-150 ease-out"
+                      >
+                        <Icon name={icon} size={18} />
+                        <span className="flex-1">{label}</span>
+                        <Icon
+                          name="arrow_forward"
+                          size={16}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 ease-out"
+                        />
+                      </Link>
+                    ))}
+                  </nav>
+                </section>
+
+                <section className="rounded-lg border border-border bg-surface p-24 shadow-sm">
+                  <div className="flex items-center gap-12 mb-16">
+                    <span className="flex h-[40px] w-[40px] items-center justify-center rounded-control bg-primary-subtle text-on-primary-subtle">
+                      <Icon name="business" size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="font-title text-title-md text-text truncate">
+                        {profile?.company_name || "Your company"}
+                      </h2>
+                      <p className="font-body text-body-xs text-text-muted">
+                        Company profile
+                      </p>
+                    </div>
+                  </div>
+
+                  {profile?.company_description && (
+                    <p className="mb-16 font-body text-body-sm text-text-muted line-clamp-3">
+                      {profile.company_description}
+                    </p>
+                  )}
+
+                  {profile?.website ? (
+                    <a
+                      href={profile.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-8 font-label text-label-lg text-primary hover:underline break-all"
+                    >
+                      <Icon name="open_in_new" size={16} />
+                      {profile.website.replace(/^https?:\/\//, "")}
+                    </a>
+                  ) : (
+                    <Link
+                      href="/dashboard/employer/profile"
+                      className="inline-flex items-center gap-8 font-label text-label-lg text-primary hover:underline"
+                    >
+                      Complete your company profile
+                      <Icon name="arrow_forward" size={16} />
+                    </Link>
+                  )}
+                </section>
+              </aside>
             </div>
-            <div className="p-4 space-y-2">
-              {[
-                { label: "Manage Applications", href: "/dashboard/employer/applications", icon: Users },
-                { label: "View Analytics", href: "/dashboard/analytics", icon: BarChart3 },
-                { label: "Edit Company Profile", href: "/dashboard/employer/profile", icon: Building2 },
-                { label: "Post New Job", href: "/dashboard/employer/jobs/new", icon: Plus },
-              ].map(({ label, href, icon: Icon }) => (
-                <Link
-                  key={label}
-                  href={href}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-white/60 hover:text-white hover:bg-white/5 transition-all group text-sm font-medium"
+
+            <section
+              aria-labelledby="recent-performance-heading"
+              className="rounded-lg border border-border bg-surface shadow-sm overflow-hidden"
+            >
+              <div className="flex items-center justify-between gap-16 border-b border-border px-24 py-16">
+                <h2
+                  id="recent-performance-heading"
+                  className="font-title text-title-lg text-text"
                 >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                  <ChevronRight className="w-3 h-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
+                  Recent performance
+                </h2>
+                <Link
+                  href="/dashboard/analytics"
+                  className="inline-flex min-h-[44px] items-center gap-4 rounded-control font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  Full report <Icon name="arrow_forward" size={16} />
                 </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Company card */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-[#e8ff47]/10 flex items-center justify-center">
-                <Building2 className="w-5 h-5 text-[#e8ff47]" />
               </div>
-              <div>
-                <p className="text-white font-semibold text-sm">{profile?.company_name ?? "Your Company"}</p>
-                <p className="text-white/30 text-xs">Company Profile</p>
-              </div>
-            </div>
 
-            {profile?.company_description && (
-              <p className="text-white/40 text-xs leading-relaxed mb-4 line-clamp-3">
-                {profile.company_description}
-              </p>
-            )}
-
-            {profile?.website && (
-              <a
-                href={profile.website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-[#e8ff47] text-xs font-semibold hover:underline"
-              >
-                <ExternalLink className="w-3 h-3" />
-                {profile.website.replace(/^https?:\/\//, "")}
-              </a>
-            )}
-
-            {!profile?.company_description && !profile?.website && (
-              <Link
-                href="/dashboard/employer/profile"
-                className="text-[#e8ff47] text-xs font-semibold hover:underline"
-              >
-                Complete your profile →
-              </Link>
-            )}
-          </div>
-        </div>
+              {recentAnalytics.length === 0 ? (
+                <div className="p-24">
+                  <EmptyState
+                    title="No analytics recorded yet"
+                    description="Daily view and application counts will appear here once candidates start engaging with your roles."
+                    action={{
+                      label: "Manage job listings",
+                      href: "/dashboard/employer/jobs",
+                    }}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="border-b border-border bg-surface-subtle/60">
+                          {["Date", "Views", "Applications", "Apply rate"].map(
+                            (heading) => (
+                              <th
+                                key={heading}
+                                scope="col"
+                                className="whitespace-nowrap px-24 py-12 font-label text-label-md uppercase tracking-wide text-text-muted"
+                              >
+                                {heading}
+                              </th>
+                            )
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {recentAnalytics.map((item) => {
+                          const rate =
+                            item.views > 0
+                              ? ((item.applications / item.views) * 100).toFixed(1)
+                              : "0.0";
+                          return (
+                            <tr
+                              key={item.date}
+                              className="transition-colors duration-150 ease-out hover:bg-surface-subtle/50"
+                            >
+                              <td className="whitespace-nowrap px-24 py-16 font-body text-body-md text-text-muted">
+                                {formatDate(item.date)}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text tabular-nums">
+                                {item.views.toLocaleString()}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text tabular-nums">
+                                {item.applications.toLocaleString()}
+                              </td>
+                              <td className="px-24 py-16 font-mono text-mono-sm text-text-muted tabular-nums">
+                                {rate}%
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul className="divide-y divide-border sm:hidden">
+                    {recentAnalytics.map((item) => {
+                      const rate =
+                        item.views > 0
+                          ? ((item.applications / item.views) * 100).toFixed(1)
+                          : "0.0";
+                      return (
+                        <li key={item.date} className="px-16 py-12">
+                          <p className="font-body text-body-md text-text">
+                            {formatDate(item.date)}
+                          </p>
+                          <dl className="mt-8 grid grid-cols-3 gap-8">
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Views
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text tabular-nums">
+                                {item.views.toLocaleString()}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Applications
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text tabular-nums">
+                                {item.applications.toLocaleString()}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-label text-label-md text-text-muted">
+                                Apply rate
+                              </dt>
+                              <dd className="font-mono text-mono-sm text-text-muted tabular-nums">
+                                {rate}%
+                              </dd>
+                            </div>
+                          </dl>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </section>
+          </>
+        )}
       </div>
-
-      {/* Analytics strip */}
-      {analytics.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
-            <div className="flex items-center gap-3">
-              <BarChart3 className="w-4 h-4 text-white/40" />
-              <h2 className="text-white font-bold">Recent Analytics</h2>
-            </div>
-            <Link href="/dashboard/analytics" className="text-[#e8ff47] text-xs font-semibold hover:underline flex items-center gap-1">
-              Full report <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-white/5">
-                  {["Date", "Views", "Applications", "Conversion"].map((h) => (
-                    <th key={h} className="text-left px-6 py-3 text-white/30 text-xs font-semibold uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {analytics.slice(0, 5).map((item) => {
-                  const conv = item.views > 0 ? ((item.applications / item.views) * 100).toFixed(1) : "0.0";
-                  return (
-                    <tr key={item.analytics_id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="px-6 py-4 text-white/60 text-sm">{new Date(item.date).toLocaleDateString()}</td>
-                      <td className="px-6 py-4 text-white text-sm font-semibold">{item.views}</td>
-                      <td className="px-6 py-4 text-white text-sm font-semibold">{item.applications}</td>
-                      <td className="px-6 py-4">
-                        <span className={`text-sm font-bold ${parseFloat(conv) > 5 ? "text-[#e8ff47]" : "text-white/40"}`}>
-                          {conv}%
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+    </AppShell>
   );
 }
+
+export default EmployerDashboardContent;

@@ -85,6 +85,7 @@ export function useJobs(
     clearFilters,
     nextPage,
     previousPage,
+    setPage,
     refresh,
   };
 }

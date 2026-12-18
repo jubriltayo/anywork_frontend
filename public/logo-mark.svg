@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Upward chevron forming an "A": job seeker and employer meeting at the crossbar -->
+  <path d="M4 28 16 4 28 28" stroke="#0F766E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Crossbar connecting the two nodes (seeker meets employer) -->
+  <path d="M10 16h12" stroke="#0F766E" stroke-width="2.6" stroke-linecap="round" />
+  <circle cx="10" cy="16" r="1.7" fill="#0F766E" />
+  <circle cx="22" cy="16" r="1.7" fill="#0F766E" />
+</svg>

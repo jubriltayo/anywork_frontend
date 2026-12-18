@@ -1,208 +1,351 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useCallback, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { JobSeekerService } from "@/lib/services/job-seeker";
-import type { Application } from "@/lib/types/api";
+import { JobService } from "@/lib/services/job";
+import { ApplicationService } from "@/lib/services/application";
+import type { Application, Job, JobSeeker } from "@/lib/types/api";
 import Link from "next/link";
-import {
-  Briefcase, FileText, Clock, CheckCircle,
-  XCircle, ChevronRight, ArrowRight, Search,
-} from "lucide-react";
+import { Icon } from "@/components/ui/icon";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { JobCard } from "@/components/jobs/job-card";
+import { StatCard } from "@/components/ui/stat-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AppShell } from "@/components/layout/app-shell";
+import { formatRelativeTime } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
-const STATUS_CONFIG = {
-  pending:  { label: "Pending",  color: "bg-white/10 text-white/50",      dot: "bg-white/30" },
-  reviewed: { label: "Reviewed", color: "bg-blue-500/15 text-blue-400",    dot: "bg-blue-400" },
-  accepted: { label: "Accepted", color: "bg-[#e8ff47]/15 text-[#e8ff47]", dot: "bg-[#e8ff47]" },
-  rejected: { label: "Rejected", color: "bg-red-500/15 text-red-400",      dot: "bg-red-400" },
-} as const;
+type BadgeVariant =
+  | "warning-subtle"
+  | "info-subtle"
+  | "success-subtle"
+  | "danger-subtle";
 
-export function JobSeekerDashboardContent() {
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; variant: BadgeVariant }
+> = {
+  pending: { label: "Pending", variant: "warning-subtle" },
+  reviewed: { label: "Reviewed", variant: "info-subtle" },
+  accepted: { label: "Accepted", variant: "success-subtle" },
+  rejected: { label: "Rejected", variant: "danger-subtle" },
+};
+
+function getJobTitle(app: Application): string {
+  if (app.job_details?.title) return app.job_details.title;
+  if (app.job && typeof app.job === "object") return app.job.title;
+  return `Application #${app.application_id.slice(0, 8)}`;
+}
+
+function getJobMeta(app: Application): string {
+  const parts: string[] = [];
+  const job = app.job_details ?? (app.job && typeof app.job === "object" ? app.job : null);
+  if (job?.category?.name) parts.push(job.category.name);
+  if (job?.location?.city) parts.push(job.location.city);
+  parts.push(`Applied ${formatRelativeTime(app.applied_at)}`);
+  return parts.join(" · ");
+}
+
+function getJobId(app: Application): string | null {
+  if (app.job_details?.job_id) return app.job_details.job_id;
+  if (app.job && typeof app.job === "object") return app.job.job_id;
+  if (typeof app.job === "string") return app.job;
+  return null;
+}
+
+interface JobSeekerDashboardContentProps {
+  initialProfile?: JobSeeker | null;
+}
+
+export function JobSeekerDashboardContent({
+  initialProfile = null,
+}: JobSeekerDashboardContentProps) {
   const { requireAuth, user } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user && user.role !== "job_seeker") router.push("/dashboard");
+  }, [user, router]);
+
+  const [profile, setProfile] = useState<JobSeeker | null>(initialProfile);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [recentJobs, setRecentJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!requireAuth() || !user) return;
+    setLoading(true);
+    setError(null);
     try {
-      const res = await JobSeekerService.getApplications();
-      setApplications(res.results);
+      const [apps, jobsRes, profileRes] = await Promise.all([
+        ApplicationService.getAllApplications(),
+        JobService.getJobs(1, {}),
+        profile
+          ? Promise.resolve(profile)
+          : JobSeekerService.getProfile(user.user_id).catch(() => null),
+      ]);
+      setApplications(apps);
+      setRecentJobs((jobsRes.results ?? []).slice(0, 3));
+      if (profileRes) setProfile(profileRes);
     } catch (err) {
-      console.error("Failed to load dashboard data:", err);
+      setError(
+        err instanceof Error ? err.message : "Failed to load dashboard"
+      );
     } finally {
       setLoading(false);
     }
-  }, [requireAuth, user]);
+  }, [requireAuth, user, profile]);
 
-  useEffect(() => { loadData(); }, [loadData]);
-
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-8 h-8 rounded-full border-2 border-[#e8ff47]/30 border-t-[#e8ff47] animate-spin" />
-          <p className="text-white/30 text-sm">Loading dashboard…</p>
-        </div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const counts = {
     total: applications.length,
-    pending: applications.filter((a) => a.status === "pending").length,
-    accepted: applications.filter((a) => a.status === "accepted").length,
-    rejected: applications.filter((a) => a.status === "rejected").length,
+    pending: applications.filter((a: Application) => a.status === "pending").length,
+    reviewed: applications.filter((a: Application) => a.status === "reviewed").length,
+    accepted: applications.filter((a: Application) => a.status === "accepted").length,
   };
 
-  const recent = applications.slice(0, 6);
+  const recent = [...applications]
+    .sort(
+      (a, b) =>
+        new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime()
+    )
+    .slice(0, 5);
+  const fullName = profile
+    ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim()
+    : "";
+  const displayName = fullName || user?.email?.split("@")[0] || "";
+  const greetingName = profile?.first_name || user?.email?.split("@")[0];
+
+  if (loading) {
+    return (
+      <AppShell displayName={displayName || undefined}>
+        <div role="status" aria-live="polite" className="flex flex-col gap-32">
+          <div className="flex flex-col gap-8">
+            <Skeleton className="h-[38px] w-[280px] max-w-full" />
+            <Skeleton className="h-[22px] w-[420px] max-w-full" />
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[112px] rounded-lg" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-24">
+            <Skeleton className="lg:col-span-8 h-[300px] rounded-lg" />
+            <Skeleton className="lg:col-span-4 h-[300px] rounded-lg" />
+          </div>
+          <span className="sr-only">Loading dashboard…</span>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
-    <div className="space-y-8">
-
-      {/* Welcome */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-white/40 text-sm mb-1">Welcome back</p>
-          <h1 className="text-2xl font-black text-white tracking-tight font-display">
-            {user?.email}
-          </h1>
-        </div>
-        <Link
-          href="/jobs"
-          className="group inline-flex items-center gap-2 px-5 py-2.5 bg-[#e8ff47] text-[#0a0a0f] font-bold text-sm rounded-xl hover:bg-[#d4eb3a] transition-all"
-        >
-          <Search className="w-4 h-4" />
-          Browse Jobs
-          <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-        </Link>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {[
-          { label: "Total Applied", value: counts.total, icon: FileText, accent: false },
-          { label: "Pending", value: counts.pending, icon: Clock, accent: false },
-          { label: "Accepted", value: counts.accepted, icon: CheckCircle, accent: counts.accepted > 0 },
-          { label: "Rejected", value: counts.rejected, icon: XCircle, accent: false },
-        ].map(({ label, value, icon: Icon, accent }) => (
-          <div
-            key={label}
-            className={`rounded-2xl border p-6 ${
-              accent
-                ? "bg-[#e8ff47]/5 border-[#e8ff47]/20"
-                : "bg-white/[0.03] border-white/10"
-            }`}
-          >
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-4 bg-white/5">
-              <Icon className={`w-4 h-4 ${accent ? "text-[#e8ff47]" : "text-white/30"}`} />
-            </div>
-            <p className={`text-3xl font-black font-display ${accent ? "text-[#e8ff47]" : "text-white"}`}>
-              {value}
+    <AppShell displayName={displayName || undefined}>
+      <div className="flex flex-col gap-32">
+        <div className="flex flex-col gap-16 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
+              {greetingName ? `Welcome back, ${greetingName}` : "Welcome back"}
+            </h1>
+            <p className="mt-4 font-body text-body-md text-text-muted">
+              Track your active applications and keep your profile ready for
+              recruiters.
             </p>
-            <p className="text-white/40 text-sm mt-1">{label}</p>
           </div>
-        ))}
-      </div>
-
-      {/* Main grid */}
-      <div className="grid lg:grid-cols-3 gap-6">
-
-        {/* Recent applications — 2 cols */}
-        <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
-            <div className="flex items-center gap-3">
-              <FileText className="w-4 h-4 text-white/40" />
-              <h2 className="text-white font-bold">Recent Applications</h2>
-            </div>
-            <Link
-              href="/dashboard/applications"
-              className="flex items-center gap-1 text-[#e8ff47] text-xs font-semibold hover:underline"
-            >
-              View all <ChevronRight className="w-3 h-3" />
+          <Button asChild className="w-full sm:w-auto shrink-0">
+            <Link href="/jobs">
+              <Icon name="search" size={18} />
+              Browse open roles
             </Link>
-          </div>
+          </Button>
+        </div>
 
-          {applications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-                <Briefcase className="w-6 h-6 text-white/20" />
+        {error ? (
+          <ErrorState
+            title="Unable to load your dashboard"
+            description={error}
+            onRetry={loadData}
+            action={{ label: "Browse jobs", href: "/jobs" }}
+          />
+        ) : (
+          <>
+            <section aria-label="Application summary">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-16">
+                <StatCard title="Total applied" value={counts.total} />
+                <StatCard
+                  title="Pending"
+                  value={counts.pending}
+                  valueClassName="text-warning"
+                />
+                <StatCard
+                  title="Reviewed"
+                  value={counts.reviewed}
+                  valueClassName="text-info"
+                />
+                <StatCard
+                  title="Accepted"
+                  value={counts.accepted}
+                  valueClassName="text-success"
+                />
               </div>
-              <p className="text-white/40 text-sm mb-4">No applications yet</p>
-              <Link
-                href="/jobs"
-                className="px-5 py-2.5 bg-[#e8ff47] text-[#0a0a0f] font-bold text-sm rounded-xl hover:bg-[#d4eb3a] transition-all"
+            </section>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start">
+              <section
+                aria-labelledby="recent-applications-heading"
+                className="lg:col-span-8 rounded-lg border border-border bg-surface shadow-sm"
               >
-                Browse Jobs
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-white/5">
-              {recent.map((app) => {
-                const config = STATUS_CONFIG[app.status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.pending;
-                return (
-                  <div key={app.application_id} className="flex items-center gap-4 px-6 py-4 hover:bg-white/[0.02] transition-colors">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white text-sm font-semibold truncate">
-                        {(app as unknown as { job_details?: { title?: string } }).job_details?.title
-                          ?? `Application #${app.application_id.slice(0, 8)}`}
-                      </p>
-                      <p className="text-white/30 text-xs mt-0.5">
-                        {new Date(app.applied_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                    <span className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${config.color}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${config.dot}`} />
-                      {config.label}
-                    </span>
+                <div className="flex items-center justify-between gap-16 border-b border-border px-24 py-16">
+                  <h2
+                    id="recent-applications-heading"
+                    className="font-title text-title-lg text-text"
+                  >
+                    Recent applications
+                  </h2>
+                  <Link
+                    href="/dashboard/applications"
+                    className="inline-flex min-h-[44px] items-center font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-control"
+                  >
+                    View all
+                  </Link>
+                </div>
+
+                {recent.length === 0 ? (
+                  <div className="p-24">
+                    <EmptyState
+                      title="No applications yet"
+                      description="When you apply to a role, you can track its status here."
+                      action={{ label: "Browse open roles", href: "/jobs" }}
+                    />
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {recent.map((app) => {
+                      const config =
+                        STATUS_CONFIG[app.status] ?? STATUS_CONFIG.pending;
+                      const jobId = getJobId(app);
+                      const title = getJobTitle(app);
+                      return (
+                        <li
+                          key={app.application_id}
+                          className="flex flex-col gap-8 px-24 py-16 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            {jobId ? (
+                              <Link
+                                href={`/jobs/${jobId}`}
+                                className="font-title text-title-md text-text hover:text-primary transition-colors duration-150 ease-out line-clamp-2"
+                              >
+                                {title}
+                              </Link>
+                            ) : (
+                              <p className="font-title text-title-md text-text line-clamp-2">
+                                {title}
+                              </p>
+                            )}
+                            <p className="mt-4 font-body text-body-md text-text-muted">
+                              {getJobMeta(app)}
+                            </p>
+                          </div>
+                          <Badge
+                            variant={config.variant}
+                            className="self-start sm:self-center"
+                          >
+                            {config.label}
+                          </Badge>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
 
-        {/* Right col */}
-        <div className="space-y-6">
-
-          {/* Quick links */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
-            <div className="px-6 py-5 border-b border-white/10">
-              <h2 className="text-white font-bold">Quick Links</h2>
+              <aside className="lg:col-span-4 flex flex-col gap-16">
+                <div className="rounded-lg border border-border bg-surface shadow-sm">
+                  <div className="border-b border-border px-24 py-16">
+                    <h2 className="font-title text-title-md text-text">
+                      Quick links
+                    </h2>
+                  </div>
+                  <nav aria-label="Dashboard shortcuts" className="flex flex-col gap-4 p-12">
+                    {[
+                      {
+                        label: "My applications",
+                        href: "/dashboard/applications",
+                        icon: "assignment",
+                      },
+                      {
+                        label: "Edit profile",
+                        href: "/dashboard/job-seeker/profile",
+                        icon: "person",
+                      },
+                    ].map(({ label, href, icon }) => (
+                      <Link
+                        key={label}
+                        href={href}
+                        className="group flex min-h-[44px] items-center gap-12 rounded-control px-12 py-8 font-body text-body-md text-text-muted hover:bg-surface-subtle hover:text-primary transition-colors duration-150 ease-out"
+                      >
+                        <Icon name={icon} size={18} />
+                        <span className="flex-1">{label}</span>
+                        <Icon
+                          name="arrow_forward"
+                          size={16}
+                          className="opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100"
+                        />
+                      </Link>
+                    ))}
+                  </nav>
+                </div>
+              </aside>
             </div>
-            <div className="p-4 space-y-2">
-              {[
-                { label: "Browse Jobs", href: "/jobs", icon: Briefcase },
-                { label: "My Applications", href: "/dashboard/applications", icon: FileText },
-                { label: "Edit Profile", href: "/dashboard/job-seeker/profile", icon: FileText },
-              ].map(({ label, href, icon: Icon }) => (
+
+            <section aria-labelledby="latest-opportunities-heading" className="flex flex-col gap-16">
+              <div className="flex items-end justify-between gap-16">
+                <div>
+                  <h2
+                    id="latest-opportunities-heading"
+                    className="font-title text-title-lg text-text"
+                  >
+                    Latest opportunities
+                  </h2>
+                  <p className="mt-4 font-body text-body-md text-text-muted">
+                    Recently posted roles from hiring teams on Anywork.
+                  </p>
+                </div>
                 <Link
-                  key={label}
-                  href={href}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-white/60 hover:text-white hover:bg-white/5 transition-all group text-sm font-medium"
+                  href="/jobs"
+                  className="hidden sm:inline-flex min-h-[44px] items-center gap-4 font-label text-label-lg text-primary hover:underline whitespace-nowrap"
                 >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                  <ChevronRight className="w-3 h-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
+                  View all roles <Icon name="arrow_forward" size={18} />
                 </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Tips card */}
-          <div className="rounded-2xl border border-[#e8ff47]/15 bg-[#e8ff47]/5 p-6">
-            <p className="text-[#e8ff47] text-xs font-bold uppercase tracking-widest mb-3">Pro Tip</p>
-            <p className="text-white/60 text-sm leading-relaxed">
-              Upload multiple resumes tailored to different roles. Our system will detect duplicates so you only keep what&apos;s relevant.
-            </p>
-            <Link
-              href="/dashboard/job-seeker/profile"
-              className="inline-flex items-center gap-1.5 text-[#e8ff47] text-xs font-semibold mt-4 hover:underline"
-            >
-              Manage resumes <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-        </div>
+              </div>
+              {recentJobs.length === 0 ? (
+                <EmptyState
+                  title="No open roles right now"
+                  description="New openings will appear here as soon as employers publish them."
+                  action={{ label: "Browse jobs", href: "/jobs" }}
+                />
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-16">
+                  {recentJobs.map((job) => (
+                    <JobCard key={job.job_id} job={job} />
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
-    </div>
+    </AppShell>
   );
 }
+
+export default JobSeekerDashboardContent;

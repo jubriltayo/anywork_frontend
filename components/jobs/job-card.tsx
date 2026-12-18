@@ -1,88 +1,175 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { formatRelativeTime, formatDate } from "@/lib/utils";
 import type { Job } from "@/lib/types/api";
-import { MapPin, Clock, BanknoteIcon, ArrowRight } from "lucide-react";
-import { formatJobType, getRelativeTime } from "@/lib/utils/job";
+import { Icon } from "@/components/ui/icon";
+import { Badge } from "@/components/ui/badge";
+import { getCachedEmployer } from "@/lib/cache";
+import { cn } from "@/lib/utils";
+
+const JOB_TYPE_LABELS: Record<string, string> = {
+  "full-time": "Full-time",
+  "part-time": "Part-time",
+  remote: "Remote",
+  contract: "Contract",
+  freelance: "Freelance",
+};
 
 interface JobCardProps {
   job: Job;
+  showCompany?: boolean;
+  variant?: "grid" | "list";
 }
 
-const JOB_TYPE_STYLES: Record<string, string> = {
-  "full-time": "bg-[#e8ff47]/10 text-[#e8ff47]",
-  "part-time": "bg-blue-500/15 text-blue-400",
-  "remote": "bg-purple-500/15 text-purple-400",
-};
+export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardProps) {
+  const [employer, setEmployer] = useState<{ company_name: string } | null>(null);
 
-export function JobCard({ job }: JobCardProps) {
-  const typeStyle =
-    JOB_TYPE_STYLES[job.job_type] ?? "bg-white/10 text-white/50";
+  useEffect(() => {
+    if (showCompany && job.employer) {
+      getCachedEmployer(job.employer).then((e) => {
+        if (e) setEmployer(e);
+      });
+    }
+  }, [job.employer, showCompany]);
 
-  const location = `${job.location.city}, ${job.location.state}`;
-  const jobType = formatJobType(job.job_type);
-  const posted = getRelativeTime(job.posted_at);
+  const isClosed =
+    !job.is_active || (job.expires_at && new Date(job.expires_at) < new Date());
+  const closingSoon =
+    !isClosed &&
+    job.expires_at &&
+    new Date(job.expires_at) < new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  const location = [job.location?.city, job.location?.state]
+    .filter(Boolean)
+    .join(", ");
+  const jobTypeLabel = JOB_TYPE_LABELS[job.job_type] ?? job.job_type;
+  const posted = formatRelativeTime(job.posted_at);
+  const initial =
+    employer?.company_name?.[0] ??
+    job.category?.name?.[0] ??
+    job.title?.[0] ??
+    "?";
+  const meta = showCompany
+    ? [employer?.company_name, location].filter(Boolean).join(" · ")
+    : location;
+
+  const isList = variant === "list";
+
+  const cardClassName = cn(
+    "group h-full bg-surface border border-border p-24 shadow-sm transition-colors duration-150 ease-out hover:border-primary hover:shadow-md",
+    isList ? "rounded-card" : "rounded-lg"
+  );
+
+  const header = (
+    <div className="flex items-start justify-between gap-16 min-w-0">
+      <div className="flex items-start gap-16 min-w-0">
+        <div
+          className={cn(
+            "rounded-control bg-primary-subtle text-on-primary-subtle flex items-center justify-center font-headline shrink-0",
+            isList
+              ? "h-[48px] w-[48px] text-title-lg"
+              : "h-[44px] w-[44px] text-title-md"
+          )}
+          aria-hidden="true"
+        >
+          {initial.toUpperCase()}
+        </div>
+        <div className="min-w-0">
+          <h3 className="font-title text-title-md text-text transition-colors duration-150 ease-out group-hover:text-primary">
+            {job.title}
+          </h3>
+          {meta && (
+            <p className="font-body text-body-md text-text-muted mt-2">
+              {meta}
+            </p>
+          )}
+        </div>
+      </div>
+      <Icon
+        name="arrow_outward"
+        size={20}
+        className="text-text-muted group-hover:text-primary shrink-0 transition-colors duration-150 ease-out"
+      />
+    </div>
+  );
+
+  const badges = (
+    <div className="flex flex-wrap items-center gap-8">
+      <Badge
+        variant={
+          job.job_type === "remote"
+            ? "info-subtle"
+            : job.job_type === "part-time"
+              ? "subtle"
+              : "primary-subtle"
+        }
+      >
+        {jobTypeLabel}
+      </Badge>
+      {job.category?.name && <Badge variant="subtle">{job.category.name}</Badge>}
+      {closingSoon && <Badge variant="warning-subtle">Closing soon</Badge>}
+      {isClosed && (
+        <Badge variant="danger-subtle">Applications closed</Badge>
+      )}
+    </div>
+  );
+
+  const salaryAndTime = (
+    <>
+      <span className="font-mono text-mono-sm text-text tabular-nums">
+        {job.salary_range || "Salary not listed"}
+      </span>
+      <span
+        className="font-label text-label-sm text-text-muted tabular-nums whitespace-nowrap"
+        title={formatDate(job.posted_at)}
+      >
+        {posted}
+      </span>
+    </>
+  );
+
+  if (isList) {
+    const listBody = (
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-16 w-full">
+        <div className="flex flex-col gap-16 min-w-0">
+          {header}
+          {badges}
+        </div>
+        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-8 sm:gap-4 pt-16 sm:pt-0 sm:pl-24 border-t sm:border-t-0 sm:border-l border-border shrink-0">
+          {salaryAndTime}
+        </div>
+      </div>
+    );
+
+    return (
+      <Link href={`/jobs/${job.job_id}`} className={cardClassName}>
+        {listBody}
+      </Link>
+    );
+  }
+
+  const gridBody = (
+    <>
+      <div className="flex flex-col gap-16">
+        {header}
+        {badges}
+      </div>
+      <div className="flex items-center justify-between gap-16 pt-16 border-t border-border">
+        {salaryAndTime}
+      </div>
+    </>
+  );
 
   return (
     <Link
       href={`/jobs/${job.job_id}`}
-      className="group block rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/20 transition-all p-6"
+      className={cn(cardClassName, "flex flex-col justify-between gap-16")}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-
-          {/* Badges */}
-          <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${typeStyle}`}>
-              {jobType}
-            </span>
-
-            {!job.is_active && (
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/5 text-white/30">
-                Closed
-              </span>
-            )}
-          </div>
-
-          {/* Title */}
-          <h3 className="text-white font-bold text-lg leading-snug mb-1 group-hover:text-[#e8ff47] transition-colors line-clamp-2">
-            {job.title}
-          </h3>
-
-          {/* Description */}
-          <p className="text-white/40 text-sm leading-relaxed line-clamp-2 mb-4">
-            {job.description}
-          </p>
-
-          {/* Meta */}
-          <div className="flex flex-wrap gap-4 text-xs text-white/30">
-
-            <span className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5" />
-              {location}
-            </span>
-
-            {job.salary_range && (
-              <span className="flex items-center gap-1.5">
-                <BanknoteIcon className="w-3.5 h-3.5" />
-                {job.salary_range}
-              </span>
-            )}
-
-            <span className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" />
-              {posted}
-            </span>
-
-            <span className="text-white/20">
-              Expires {new Date(job.expires_at).toLocaleDateString()}
-            </span>
-          </div>
-        </div>
-
-        {/* Arrow */}
-        <div className="shrink-0 w-9 h-9 rounded-xl border border-white/10 flex items-center justify-center text-white/20 group-hover:border-[#e8ff47]/30 group-hover:text-[#e8ff47] transition-all">
-          <ArrowRight className="w-4 h-4" />
-        </div>
-      </div>
+      {gridBody}
     </Link>
   );
 }
+
+export default JobCard;
