@@ -284,7 +284,7 @@ export function JobSeekerDashboardContent({
                       },
                       {
                         label: "Edit profile",
-                        href: "/dashboard/job-seeker/profile",
+                        href: "/dashboard/profile",
                         icon: "person",
                       },
                     ].map(({ label, href, icon }) => (

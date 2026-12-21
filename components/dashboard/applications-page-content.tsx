@@ -74,12 +74,19 @@ function JobTitle({ app }: { app: Application }) {
 }
 
 export function ApplicationsPageContent() {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading, requireAuth } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (user && user.role !== "job_seeker") router.push("/dashboard");
-  }, [user, router]);
+    if (authLoading) return;
+    if (!user) {
+      requireAuth();
+      return;
+    }
+    if (user.role !== "job_seeker") router.push("/dashboard");
+  }, [authLoading, user, requireAuth, router]);
+
+  const canLoad = !authLoading && user?.role === "job_seeker";
 
   const {
     applications,
@@ -87,7 +94,7 @@ export function ApplicationsPageContent() {
     error,
     deleteApplication,
     refresh,
-  } = useAllApplications();
+  } = useAllApplications({ autoFetch: canLoad });
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);

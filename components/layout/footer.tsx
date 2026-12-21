@@ -2,11 +2,11 @@ import Link from "next/link";
 
 const candidateLinks = [
   { label: "Find jobs", href: "/jobs" },
-  { label: "Upload resume", href: "/dashboard/job-seeker/profile" },
+  { label: "Upload resume", href: "/dashboard/profile" },
 ];
 
 const employerLinks = [
-  { label: "Post a job", href: "/dashboard/employer/jobs/new" },
+  { label: "Post a job", href: "/dashboard/jobs/new" },
   { label: "Dashboard", href: "/dashboard" },
   { label: "Hiring analytics", href: "/dashboard/analytics" },
 ];

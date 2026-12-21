@@ -132,7 +132,7 @@ export function EmployerJobsPageContent() {
             </p>
           </div>
           <Button asChild className="w-full sm:w-auto shrink-0">
-            <Link href="/dashboard/employer/jobs/new">
+            <Link href="/dashboard/jobs/new">
               <Icon name="add" size={18} />
               Post a job
             </Link>
@@ -227,7 +227,7 @@ export function EmployerJobsPageContent() {
                   jobs.length === 0
                     ? {
                         label: "Post a job",
-                        href: "/dashboard/employer/jobs/new",
+                        href: "/dashboard/jobs/new",
                       }
                     : filter !== "all"
                       ? { label: "View all listings", onClick: () => setFilter("all") }
@@ -272,7 +272,7 @@ export function EmployerJobsPageContent() {
                             <td className="px-24 py-16">
                               <p className="font-title text-title-md text-text">
                                 <Link
-                                  href={`/dashboard/employer/jobs/${job.job_id}`}
+                                  href={`/dashboard/jobs/${job.job_id}`}
                                   className="hover:text-primary transition-colors duration-150 ease-out"
                                 >
                                   {job.title}
@@ -300,7 +300,7 @@ export function EmployerJobsPageContent() {
                             <td className="px-24 py-16 text-right">
                               <div className="inline-flex flex-wrap items-center justify-end gap-4">
                                 <Link
-                                  href={`/dashboard/employer/jobs/${job.job_id}`}
+                                  href={`/dashboard/jobs/${job.job_id}`}
                                   className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-primary hover:bg-primary-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
                                 >
                                   Edit
@@ -343,7 +343,7 @@ export function EmployerJobsPageContent() {
                           <div className="min-w-0">
                             <h2 className="font-title text-title-md text-text">
                               <Link
-                                href={`/dashboard/employer/jobs/${job.job_id}`}
+                                href={`/dashboard/jobs/${job.job_id}`}
                                 className="hover:text-primary transition-colors duration-150 ease-out"
                               >
                                 {job.title}
@@ -365,7 +365,7 @@ export function EmployerJobsPageContent() {
                         </div>
                         <div className="mt-12 flex flex-wrap items-center gap-4 border-t border-border pt-8">
                           <Link
-                            href={`/dashboard/employer/jobs/${job.job_id}`}
+                            href={`/dashboard/jobs/${job.job_id}`}
                             className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-primary hover:bg-primary-subtle transition-colors duration-150 ease-out"
                           >
                             Edit

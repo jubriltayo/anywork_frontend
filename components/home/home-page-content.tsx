@@ -419,7 +419,7 @@ export function HomePageContent() {
               </div>
               <div>
                 <Link
-                  href="/dashboard/employer/jobs/new"
+                  href="/dashboard/jobs/new"
                   className="inline-flex items-center justify-center min-h-[44px] px-24 py-8 rounded-control bg-accent text-on-accent hover:bg-accent/90 font-label text-label-lg transition-colors duration-150 ease-out"
                 >
                   Post a job

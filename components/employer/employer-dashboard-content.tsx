@@ -141,7 +141,7 @@ export function EmployerDashboardContent({
             </p>
           </div>
           <Button asChild className="w-full sm:w-auto shrink-0">
-            <Link href="/dashboard/employer/jobs/new">
+            <Link href="/dashboard/jobs/new">
               <Icon name="add" size={18} />
               Post a job
             </Link>
@@ -153,7 +153,7 @@ export function EmployerDashboardContent({
             title="Unable to load your dashboard"
             description={error}
             onRetry={loadDashboardData}
-            action={{ label: "Manage jobs", href: "/dashboard/employer/jobs" }}
+            action={{ label: "Manage jobs", href: "/dashboard/jobs" }}
           />
         ) : (
           <>
@@ -196,7 +196,7 @@ export function EmployerDashboardContent({
                     Your job listings
                   </h2>
                   <Link
-                    href="/dashboard/employer/jobs"
+                    href="/dashboard/jobs"
                     className="inline-flex min-h-[44px] items-center gap-4 rounded-control font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     View all <Icon name="arrow_forward" size={16} />
@@ -210,7 +210,7 @@ export function EmployerDashboardContent({
                       description="Post your first role to start receiving applications."
                       action={{
                         label: "Post a job",
-                        href: "/dashboard/employer/jobs/new",
+                        href: "/dashboard/jobs/new",
                       }}
                     />
                   </div>
@@ -224,7 +224,7 @@ export function EmployerDashboardContent({
                             <div className="min-w-0">
                               <p className="font-title text-title-md text-text truncate">
                                 <Link
-                                  href={`/dashboard/employer/jobs/${job.job_id}`}
+                                  href={`/dashboard/jobs/${job.job_id}`}
                                   className="hover:text-primary transition-colors duration-150 ease-out"
                                 >
                                   {job.title}
@@ -275,7 +275,7 @@ export function EmployerDashboardContent({
                     {[
                       {
                         label: "Review applications",
-                        href: "/dashboard/employer/applications",
+                        href: "/dashboard/applications",
                         icon: "people",
                       },
                       {
@@ -285,12 +285,12 @@ export function EmployerDashboardContent({
                       },
                       {
                         label: "Edit company profile",
-                        href: "/dashboard/employer/profile",
+                        href: "/dashboard/profile",
                         icon: "business",
                       },
                       {
                         label: "Post a new role",
-                        href: "/dashboard/employer/jobs/new",
+                        href: "/dashboard/jobs/new",
                         icon: "add",
                       },
                     ].map(({ label, href, icon }) => (
@@ -344,7 +344,7 @@ export function EmployerDashboardContent({
                     </a>
                   ) : (
                     <Link
-                      href="/dashboard/employer/profile"
+                      href="/dashboard/profile"
                       className="inline-flex items-center gap-8 font-label text-label-lg text-primary hover:underline"
                     >
                       Complete your company profile
@@ -381,7 +381,7 @@ export function EmployerDashboardContent({
                     description="Daily view and application counts will appear here once candidates start engaging with your roles."
                     action={{
                       label: "Manage job listings",
-                      href: "/dashboard/employer/jobs",
+                      href: "/dashboard/jobs",
                     }}
                   />
                 </div>

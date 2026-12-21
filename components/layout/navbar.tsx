@@ -54,16 +54,15 @@ const EMPLOYER_ITEMS: NavItem[] = [
   DASHBOARD_ITEM,
   {
     label: "My jobs",
-    href: "/dashboard/employer/jobs",
+    href: "/dashboard/jobs",
     icon: "work",
-    isActive: (pathname) => isSection(pathname, "/dashboard/employer/jobs"),
+    isActive: (pathname) => isSection(pathname, "/dashboard/jobs"),
   },
   {
     label: "Applications",
-    href: "/dashboard/employer/applications",
+    href: "/dashboard/applications",
     icon: "people",
-    isActive: (pathname) =>
-      isSection(pathname, "/dashboard/employer/applications"),
+    isActive: (pathname) => isSection(pathname, "/dashboard/applications"),
   },
   {
     label: "Analytics",
@@ -161,11 +160,7 @@ export function Navbar({ displayName }: NavbarProps = {}) {
   const navItems = getNavItems(isAuthenticated, role);
 
   const profileHref =
-    role === "employer"
-      ? "/dashboard/employer/profile"
-      : role === "job_seeker"
-        ? "/dashboard/job-seeker/profile"
-        : null;
+    role === "employer" || role === "job_seeker" ? "/dashboard/profile" : null;
   const profileLabel = role === "employer" ? "Company profile" : "Profile";
   const profileIcon = role === "employer" ? "business" : "person";
 

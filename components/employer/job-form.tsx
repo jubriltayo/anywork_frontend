@@ -125,7 +125,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
     <div className="mx-auto flex max-w-3xl flex-col gap-24">
       <div className="flex flex-col gap-8">
         <Link
-          href="/dashboard/employer/jobs"
+          href="/dashboard/jobs"
           className="inline-flex min-h-[44px] items-center gap-8 self-start rounded-control font-label text-label-lg text-text-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out"
         >
           <Icon name="arrow_back" size={18} />
@@ -316,7 +316,7 @@ export function JobForm({ job, onSuccess }: JobFormProps) {
                     : "Publish role"}
             </Button>
             <Button asChild variant="ghost">
-              <Link href="/dashboard/employer/jobs">Cancel</Link>
+              <Link href="/dashboard/jobs">Cancel</Link>
             </Button>
           </div>
         </section>

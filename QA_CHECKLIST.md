@@ -10,7 +10,7 @@ Manual end-to-end checklist covering both roles. Run in light and dark mode at
 - [ ] Logo renders (full + mark) on light and dark backgrounds; legible at 16px.
 - [ ] Public navbar: logo, Find Jobs, Sign in, Get started; sticky + blur on scroll.
 - [ ] Auth navbar: role-specific links, notifications bell with unread count, avatar menu (Profile, Settings, theme toggle, Sign out).
-- [ ] Role-based guards: seeker cannot reach `/dashboard/employer/*`; employer cannot reach `/dashboard/job-seeker/*` (redirects to dashboard).
+- [ ] Role-based guards: seeker cannot reach employer-only routes (`/dashboard/jobs/*`, `/dashboard/analytics`) and is redirected to `/dashboard`; shared `/dashboard/profile` and `/dashboard/applications` render the signed-in role's view.
 - [ ] Login redirects to intended page after sign-in (`?callback=`).
 - [ ] 404 page renders with "Browse jobs" CTA.
 - [ ] Theme toggle switches light/dark and persists; system preference respected.
@@ -80,7 +80,7 @@ Manual end-to-end checklist covering both roles. Run in light and dark mode at
 
 ---
 
-## 7. Job seeker — resumes `/dashboard/job-seeker/profile` (resumes tab)
+## 7. Job seeker — resumes `/dashboard/profile` (resumes tab)
 
 - [ ] List, upload (PDF, ≤10MB), delete with ConfirmDialog.
 - [ ] Drag-and-drop-style zone; file type/size validation; progress state.
@@ -112,21 +112,21 @@ Manual end-to-end checklist covering both roles. Run in light and dark mode at
 
 ---
 
-## 11. Employer — dashboard `/dashboard/employer` (via /dashboard)
+## 11. Employer — dashboard `/dashboard`
 
 - [ ] StatCards: active jobs, total views, applications, conversion rate.
 - [ ] Views vs applications over time; recent applicants; "Post a job" CTA.
 
 ---
 
-## 12. Employer — My jobs `/dashboard/employer/jobs`
+## 12. Employer — My jobs `/dashboard/jobs`
 
 - [ ] Table: title, status (active/expired/closed), applicant count, dates.
 - [ ] Row actions: Edit, View, Toggle active (PATCH), Delete (ConfirmDialog).
 
 ---
 
-## 13. Employer — Post/edit job `/dashboard/employer/jobs/new`, `/:id/edit`
+## 13. Employer — Post/edit job `/dashboard/jobs/new`, `/dashboard/jobs/:id`
 
 - [ ] Sectioned form: Basics, Location, Compensation, Description, Expiry.
 - [ ] Inline validation; description character counter; live preview.
@@ -134,7 +134,7 @@ Manual end-to-end checklist covering both roles. Run in light and dark mode at
 
 ---
 
-## 14. Employer — Applicants `/dashboard/employer/jobs/:id/applicants`
+## 14. Employer — Applicants `/dashboard/applications`
 
 - [ ] Applicant details, resume link, applied date.
 - [ ] Status control via `PATCH /applications/{id}/` using backend statuses only.
@@ -148,7 +148,7 @@ Manual end-to-end checklist covering both roles. Run in light and dark mode at
 
 ---
 
-## 16. Employer — Company profile `/dashboard/employer/profile`
+## 16. Employer — Company profile `/dashboard/profile`
 
 - [ ] View and edit via `/employers/{user}/`.
 

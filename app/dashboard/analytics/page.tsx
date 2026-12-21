@@ -12,8 +12,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/utils";
+import { RoleGuard } from "@/components/auth/role-guard";
 
-export default function AnalyticsPage() {
+function AnalyticsContent() {
   const { requireAuth } = useAuth();
   const [analytics, setAnalytics] = useState<Analytics[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -143,7 +144,7 @@ export default function AnalyticsPage() {
                     description="Daily view and application counts will appear here once candidates start viewing your listings."
                     action={{
                       label: "Manage job listings",
-                      href: "/dashboard/employer/jobs",
+                      href: "/dashboard/jobs",
                     }}
                   />
                 </div>
@@ -261,5 +262,13 @@ export default function AnalyticsPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function AnalyticsPage() {
+  return (
+    <RoleGuard allowedRoles={["employer"]}>
+      <AnalyticsContent />
+    </RoleGuard>
   );
 }

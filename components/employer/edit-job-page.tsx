@@ -72,7 +72,7 @@ export function EditJobPageContent() {
             onRetry={loadJob}
             action={{
               label: "Back to my jobs",
-              href: "/dashboard/employer/jobs",
+              href: "/dashboard/jobs",
             }}
           />
         </div>
@@ -84,7 +84,7 @@ export function EditJobPageContent() {
     <AppShell>
       <JobForm
         job={job}
-        onSuccess={() => router.push("/dashboard/employer/jobs")}
+        onSuccess={() => router.push("/dashboard/jobs")}
       />
     </AppShell>
   );

@@ -208,7 +208,7 @@ export function EmployerApplicationsPageContent() {
             description="Post a job to start receiving applications from candidates."
             action={{
               label: "Post a job",
-              href: "/dashboard/employer/jobs/new",
+              href: "/dashboard/jobs/new",
             }}
           />
         ) : (

@@ -4,12 +4,30 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 
-type Role = "job_seeker" | "employer" | "admin";
+export type Role = "job_seeker" | "employer" | "admin";
 
 interface RoleGuardProps {
   children: React.ReactNode;
   allowedRoles: Role[];
-  redirectTo: string;
+  redirectTo?: string;
+}
+
+function GuardLoading({ label }: { label: string }) {
+  return (
+    <div className="min-h-screen bg-bg flex items-center justify-center">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-col items-center gap-12"
+      >
+        <span
+          aria-hidden="true"
+          className="h-[28px] w-[28px] rounded-full border-2 border-primary/30 border-t-primary animate-spin"
+        />
+        <p className="font-label text-label-md text-text-muted">{label}</p>
+      </div>
+    </div>
+  );
 }
 
 export function RoleGuard({
@@ -19,17 +37,30 @@ export function RoleGuard({
 }: RoleGuardProps) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
+  const isAllowed = Boolean(user && allowedRoles.includes(user.role));
 
   useEffect(() => {
-    if (isLoading || !isAuthenticated) return;
-    if (!user || !allowedRoles.includes(user.role)) {
+    if (isLoading) return;
+    if (!isAuthenticated || !user) {
+      router.push("/login");
+      return;
+    }
+    if (!isAllowed) {
       router.push(redirectTo);
     }
-  }, [user, isAuthenticated, isLoading, allowedRoles, redirectTo, router]);
+  }, [isLoading, isAuthenticated, user, isAllowed, redirectTo, router]);
 
-  if (isLoading || !isAuthenticated || !user) return null;
+  if (isLoading) {
+    return <GuardLoading label="Checking your session…" />;
+  }
 
-  if (!allowedRoles.includes(user.role)) return null;
+  if (!isAuthenticated || !user) {
+    return <GuardLoading label="Redirecting to sign in…" />;
+  }
+
+  if (!isAllowed) {
+    return <GuardLoading label="Redirecting to dashboard…" />;
+  }
 
   return <>{children}</>;
 }

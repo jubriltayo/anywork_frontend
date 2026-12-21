@@ -31,7 +31,7 @@ AnyWork is a full-featured job portal frontend built with Next.js 16 (App Router
 - **Team Collaboration** - Add team members with roles
 
 ### 🛠 Platform Features
-- **JWT Authentication** - Secure login with token management
+- **Cookie Authentication** - Secure httpOnly cookie sessions with automatic session restore
 - **Responsive Design** - Mobile-first approach
 - **Real-time Notifications** - Instant updates for applications
 
@@ -80,11 +80,9 @@ npm run dev
 ```
 app/                    # Next.js App Router pages
 ├── (auth)/            # Authentication pages
-├── dashboard/         # Protected dashboard routes
-│   ├── employer/     # Employer dashboard
-│   └── job-seeker/   # Job seeker dashboard
-├── jobs/             # Job listings and details
-└── notifications/    # Notifications center
+├── dashboard/         # Protected role-aware dashboard routes
+├── jobs/              # Job listings and details
+└── notifications/     # Notifications center
 
 components/           # React components
 ├── auth/            # Authentication components
@@ -109,19 +107,23 @@ lib/                 # Core utilities
 
 | Variable | Required | Description | Default |
 |----------|----------|-------------|---------|
-| `NEXT_PUBLIC_API_URL` | Yes | Backend API base URL | `http://localhost:8000/api` |
+| `NEXT_PUBLIC_API_URL` | Yes | API base URL | `http://localhost:8000/api` locally; `/api` in production |
 | `NEXT_PUBLIC_APP_URL` | No | Frontend app URL | `http://localhost:3000` |
+
+Local development uses `http://localhost:8000/api`. Production on Vercel must use `/api`, which the rewrite in `next.config.ts` proxies to `https://anywork.onrender.com/api/:path*` so the `access_token` cookie stays first-party.
+
+`NEXT_PUBLIC_API_URL` is inlined into the client bundle at build time. After changing it in Vercel, trigger a new deployment (redeploy/rebuild); changing the variable alone does not update the existing build.
 
 ### Backend Integration
 
 This frontend is designed to work with the [AnyWork Backend](https://github.com/jubriltayo/anywork) which provides:
 
-- User authentication (JWT)
+- User authentication (httpOnly cookie sessions)
 - Job and application management
 - Notification system
 - File upload handling
 
-Ensure your backend is running and CORS is properly configured.
+Ensure your backend is running. In production, API requests go through the same-origin `/api/*` rewrite, so the browser treats the auth cookie as first-party.
 
 ## 🎨 Design System
 
@@ -143,27 +145,34 @@ The project uses a consistent design system built with:
 
 ### Protected Routes (Authentication Required)
 
-#### Job Seeker Dashboard
-- `/dashboard` - Overview
-- `/dashboard/profile` - Profile management
+Role is resolved from the session (`GET /auth/me/`), not the URL.
+
+#### Shared Dashboard Routes
+- `/dashboard` - Role-aware overview
+- `/dashboard/profile` - Profile management (seeker) or company profile (employer)
+- `/dashboard/applications` - Applications (seeker) or applicants (employer)
 - `/notifications` - Notification center
 
-#### Employer Dashboard
-- `/dashboard/employer` - Employer overview
-- `/dashboard/employer/jobs` - Job postings
-- `/dashboard/employer/applications` - Application management
-- `/dashboard/employer/profile` - Company profile
-- `/dashboard/employer/analytics` - Performance metrics
+#### Employer-Only Dashboard Routes
+- `/dashboard/jobs` - Job postings
+- `/dashboard/jobs/new` - Post a job
+- `/dashboard/jobs/[id]` - Edit a job
+- `/dashboard/analytics` - Performance metrics
 
 ## 🔐 Authentication
 
-The app uses JWT-based authentication:
+The app uses httpOnly cookie-based authentication:
 
-1. Users login via `/login` page
-2. Access and refresh tokens stored in localStorage
-3. Tokens automatically attached to API requests
-4. Protected routes redirect unauthenticated users to login
-5. Token refresh handled automatically on 401 responses
+1. `POST /auth/login/`, `POST /auth/register/`, and `GET /auth/me/` return `{ status, message, data: { user } }`, and the backend sets the `access_token` cookie with `HttpOnly`.
+2. Every API request is sent with `credentials: "include"`; tokens are never read from or written to `localStorage`.
+3. On app load, `GET /auth/me/` restores the signed-in user. A `401` signs the user out; other failures show a friendly message.
+4. Registration signs the user in automatically and redirects to `/dashboard`.
+5. Logout calls `POST /auth/logout/`, clears client auth state, and redirects to `/login`.
+6. Any other `401` clears auth state and redirects to `/login` without looping on `/auth/me/` or `/auth/login/`.
+7. Protected routes wait for auth loading to finish before redirecting, avoiding a login-page flash.
+8. Leftover legacy `accessToken`, `refreshToken`, and `user` keys are removed from browser storage on app load.
+
+In production, requests go to the same-origin `/api/*` path and are rewritten to the backend by `next.config.ts`, so the cookie is first-party and works with private browsing/Safari cookie policies.
 
 ## 📡 API Integration
 
@@ -197,8 +206,11 @@ npm run lint
 
 1. Push code to GitHub/GitLab
 2. Import project in Vercel dashboard
-3. Add environment variables
+3. Add environment variables:
+   - `NEXT_PUBLIC_API_URL=/api`
 4. Deploy automatically on push
+
+The `/api/:path*` rewrite in `next.config.ts` forwards API requests to `https://anywork.onrender.com/api/:path*`. Because `NEXT_PUBLIC_API_URL` is baked into the build, setting or changing it requires a fresh deployment (redeploy/rebuild).
 
 ### Docker Deployment
 
