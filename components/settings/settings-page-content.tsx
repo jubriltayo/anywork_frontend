@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useTheme } from "@/lib/theme-provider";
 import { apiClient } from "@/lib/api/client";
@@ -10,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Modal, ModalHeader, ModalFooter } from "@/components/ui/modal";
 import { Icon } from "@/components/ui/icon";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AppShell } from "@/components/layout/app-shell";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -20,13 +20,22 @@ const THEME_OPTIONS = [
 ] as const;
 
 export default function SettingsPage() {
-  const { user, logout } = useAuth();
-  const router = useRouter();
+  const {
+    user,
+    logout,
+    isLoading: authLoading,
+    isAuthenticated,
+    requireAuth,
+  } = useAuth();
   const { theme, resolved, setTheme } = useTheme();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmValue, setConfirmValue] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!authLoading) requireAuth();
+  }, [authLoading, requireAuth]);
 
   const roleLabel =
     user?.role === "employer"
@@ -52,8 +61,7 @@ export default function SettingsPage() {
     setError("");
     try {
       await apiClient.delete("/users/delete-account/");
-      logout();
-      router.push("/");
+      await logout();
     } catch (err) {
       setDeletingAccount(false);
       setError(
@@ -63,6 +71,26 @@ export default function SettingsPage() {
       );
     }
   };
+
+  if (authLoading || !isAuthenticated || !user) {
+    return (
+      <AppShell>
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-auto flex max-w-3xl flex-col gap-24"
+        >
+          <div className="flex flex-col gap-8">
+            <Skeleton className="h-[38px] w-[280px] max-w-full" />
+            <Skeleton className="h-[22px] w-[420px] max-w-full" />
+          </div>
+          <Skeleton className="h-[240px] rounded-lg" />
+          <Skeleton className="h-[200px] rounded-lg" />
+          <span className="sr-only">Loading account settings…</span>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

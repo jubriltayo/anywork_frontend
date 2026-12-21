@@ -14,8 +14,6 @@ export interface PaginatedResponse<T> {
 
 // Auth Types
 export interface AuthResponse {
-  accessToken: string;
-  refreshToken: string;
   user: User;
 }
 

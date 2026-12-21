@@ -6,7 +6,7 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
-import { AuthService } from "@/lib/services/auth";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import { JobService } from "@/lib/services/job";
 import type { Job, Resume } from "@/lib/types/api";
@@ -28,6 +28,7 @@ export function ApplyPageContent() {
   const router = useRouter();
   const params = useParams();
   const jobId = params.id as string;
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   const [job, setJob] = useState<Job | null>(null);
   const [resumes, setResumes] = useState<Resume[]>([]);
@@ -62,13 +63,13 @@ export function ApplyPageContent() {
   }, [jobId]);
 
   useEffect(() => {
-    const token = AuthService.getAccessToken();
-    if (!token) {
+    if (isLoading) return;
+    if (!isAuthenticated || !user) {
       router.push(`/login?callback=${encodeURIComponent(`/jobs/${jobId}/apply`)}`);
       return;
     }
     loadData();
-  }, [router, loadData, jobId]);
+  }, [isLoading, isAuthenticated, user, router, loadData, jobId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +80,6 @@ export function ApplyPageContent() {
     setError("");
     setSubmitting(true);
     try {
-      const user = AuthService.getCurrentUser();
       if (!user) throw new Error("User not found");
       await JobSeekerService.createApplication({
         job_seeker: user.user_id,
@@ -276,7 +276,7 @@ export function ApplyPageContent() {
                         </p>
                       </div>
                       <Button asChild variant="secondary">
-                        <Link href="/dashboard/job-seeker/profile">
+                        <Link href="/dashboard/profile">
                           Upload a resume
                         </Link>
                       </Button>

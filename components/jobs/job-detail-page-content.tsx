@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
@@ -8,7 +8,6 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import { JobService } from "@/lib/services/job";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import { EmployerService } from "@/lib/services/employer";
-import { AuthService } from "@/lib/services/auth";
 import type { Job, Resume, Application } from "@/lib/types/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +41,7 @@ interface JobDetailPageProps {
 }
 
 export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isLoading: authLoading } = useAuth();
   const { toast } = useToastUI();
   const router = useRouter();
 
@@ -54,6 +53,12 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [needsOwnerFallback, setNeedsOwnerFallback] = useState(false);
+  const authRef = useRef({ user, isLoading: authLoading });
+
+  useEffect(() => {
+    authRef.current = { user, isLoading: authLoading };
+  }, [user, authLoading]);
 
   const [applyOpen, setApplyOpen] = useState(false);
   const [resumes, setResumes] = useState<Resume[]>([]);
@@ -82,12 +87,22 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
   const loadJob = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setNeedsOwnerFallback(false);
+    let deferForAuth = false;
     try {
       let jobRes: Job;
       try {
         jobRes = await JobService.getJobById(jobId);
       } catch (publicError) {
-        const currentUser = AuthService.getCurrentUser();
+        const {
+          user: currentUser,
+          isLoading: isAuthLoading,
+        } = authRef.current;
+        if (isAuthLoading) {
+          deferForAuth = true;
+          setNeedsOwnerFallback(true);
+          return;
+        }
         if (currentUser?.role !== "employer") throw publicError;
         const ownedJob = await EmployerService.getJobById(jobId).catch(
           () => null
@@ -113,13 +128,19 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load job");
     } finally {
-      setLoading(false);
+      if (!deferForAuth) setLoading(false);
     }
   }, [jobId]);
 
   useEffect(() => {
     loadJob();
   }, [loadJob]);
+
+  useEffect(() => {
+    if (!authLoading && needsOwnerFallback) {
+      loadJob();
+    }
+  }, [authLoading, needsOwnerFallback, loadJob]);
 
   useEffect(() => {
     if (!isSeeker || !user) return;
@@ -504,7 +525,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
                 </p>
               </div>
               <Button asChild onClick={() => setApplyOpen(false)}>
-                <Link href="/dashboard/job-seeker/profile">Upload a resume</Link>
+                <Link href="/dashboard/profile">Upload a resume</Link>
               </Button>
             </div>
           ) : (

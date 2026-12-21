@@ -4,7 +4,7 @@ import type React from "react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AuthService } from "@/lib/services/auth";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -32,6 +32,7 @@ const ROLE_OPTIONS: Record<
 
 export function RegisterPageContent() {
   const router = useRouter();
+  const { register, isAuthenticated, isLoading, authError } = useAuth();
   const [role, setRole] = useState<Role>("job_seeker");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,8 +42,9 @@ export function RegisterPageContent() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (AuthService.isAuthenticated()) router.push("/dashboard");
-  }, [router]);
+    if (isLoading || !isAuthenticated) return;
+    router.push("/dashboard");
+  }, [isAuthenticated, isLoading, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,10 +67,8 @@ export function RegisterPageContent() {
 
     setLoading(true);
     try {
-      const response = await AuthService.register({ email, password, role });
-      if (response.success) {
-        router.push("/login");
-      } else {
+      const response = await register(email, password, role);
+      if (!response.success) {
         setError(response.error || "Registration failed");
       }
     } catch (err) {
@@ -77,6 +77,8 @@ export function RegisterPageContent() {
       setLoading(false);
     }
   };
+
+  const displayError = error || authError;
 
   return (
     <div className="bg-bg dark:bg-dark-background min-h-screen grid grid-cols-1 lg:grid-cols-12">
@@ -288,13 +290,13 @@ export function RegisterPageContent() {
               </div>
             </div>
 
-            {error && (
+            {displayError && (
               <div
                 role="alert"
                 className="flex items-start gap-8 rounded-control border border-danger/30 bg-danger-subtle p-12 font-body text-body-md text-on-danger-subtle"
               >
                 <Icon name="error" size={20} className="shrink-0 mt-1" />
-                <span>{error}</span>
+                <span>{displayError}</span>
               </div>
             )}
 

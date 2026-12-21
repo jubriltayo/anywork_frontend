@@ -1,5 +1,7 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "/api"
+).replace(/\/+$/, "");
+const REQUEST_TIMEOUT_MS = 90_000;
 
 function extractErrorMessage(data: unknown, status: number): string {
   if (!data) return `Something went wrong (${status})`;
@@ -23,12 +25,21 @@ function extractErrorMessage(data: unknown, status: number): string {
   return `Something went wrong (${status})`;
 }
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 class ApiClient {
-  private getAuthToken(): string | null {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("accessToken");
-    }
-    return null;
+  private unauthorizedHandler: (() => void) | null = null;
+
+  setUnauthorizedHandler(handler: (() => void) | null): void {
+    this.unauthorizedHandler = handler;
   }
 
   private async request<T>(
@@ -36,32 +47,60 @@ class ApiClient {
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
-    const token = this.getAuthToken();
-
     const isFormData = options.body instanceof FormData;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT_MS
+    );
 
     const config: RequestInit = {
+      ...options,
+      credentials: "include",
       headers: {
         Accept: "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
         ...(!isFormData && { "Content-Type": "application/json" }),
         ...options.headers,
       },
-      ...options,
+      signal: controller.signal,
     };
 
-    const response = await fetch(url, config);
+    let response: Response;
+    try {
+      response = await fetch(url, config);
+    } catch (error) {
+      const isAbort =
+        (error instanceof DOMException || error instanceof Error) &&
+        error.name === "AbortError";
+      if (isAbort) {
+        throw new Error(
+          "The server took too long to respond. Please try again."
+        );
+      }
+      throw new Error(
+        "We couldn't reach the server. Please check your connection and try again."
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (response.status === 401) {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
+      const path = endpoint.split("?")[0];
+      const skipUnauthorizedHandler =
+        path === "/auth/me/" ||
+        path === "/auth/login/" ||
+        path === "/auth/logout/";
+      if (!skipUnauthorizedHandler) {
+        this.unauthorizedHandler?.();
       }
     }
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => null);
-      throw new Error(extractErrorMessage(errorData, response.status));
+      throw new ApiError(
+        extractErrorMessage(errorData, response.status),
+        response.status
+      );
     }
 
     if (response.status === 204) {

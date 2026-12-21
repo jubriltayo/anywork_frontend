@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { useNotifications } from "@/lib/contexts/notification-context";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,12 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 import type { Notification } from "@/lib/types/api";
 
 export function NotificationsContent() {
+  const { isLoading: authLoading, isAuthenticated, requireAuth } = useAuth();
+
+  useEffect(() => {
+    if (!authLoading) requireAuth();
+  }, [authLoading, requireAuth]);
+
   const {
     notifications,
     unreadCount,
@@ -22,6 +29,8 @@ export function NotificationsContent() {
     markAllAsRead,
     deleteNotification,
   } = useNotifications();
+
+  const showLoading = authLoading || !isAuthenticated || loading;
 
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -148,7 +157,7 @@ export function NotificationsContent() {
           </div>
         )}
 
-        {loading ? (
+        {showLoading ? (
           <div
             role="status"
             aria-live="polite"

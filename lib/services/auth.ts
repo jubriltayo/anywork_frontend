@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api/client";
+import { ApiError, apiClient } from "@/lib/api/client";
 import type {
   BaseResponse,
   AuthResponse,
@@ -13,18 +13,22 @@ interface AuthServiceResponse {
   error?: string;
 }
 
-const TOKEN_KEYS = {
-  ACCESS: "accessToken",
-  REFRESH: "refreshToken",
-  USER: "user",
-} as const;
+// One-time cleanup for sessions left behind by the old localStorage token auth.
+const LEGACY_AUTH_KEYS = ["accessToken", "refreshToken", "user"] as const;
 
 export class AuthService {
+  static clearLegacyAuthStorage(): void {
+    if (typeof window === "undefined") return;
+    for (const storage of [window.localStorage, window.sessionStorage]) {
+      LEGACY_AUTH_KEYS.forEach((key) => storage.removeItem(key));
+    }
+  }
+
   static async register(
     payload: RegisterPayload
   ): Promise<AuthServiceResponse> {
     try {
-      const response = await apiClient.post<BaseResponse<{ user: User }>>(
+      const response = await apiClient.post<BaseResponse<AuthResponse>>(
         "/auth/register/",
         payload
       );
@@ -55,12 +59,7 @@ export class AuthService {
         payload
       );
 
-      if (response.status === "success" && response.data) {
-        AuthService.setTokens(
-          response.data.accessToken,
-          response.data.refreshToken
-        );
-        AuthService.setCurrentUser(response.data.user);
+      if (response.status === "success" && response.data?.user) {
         return {
           success: true,
           user: response.data.user,
@@ -86,12 +85,7 @@ export class AuthService {
         { code }
       );
 
-      if (response.status === "success" && response.data) {
-        AuthService.setTokens(
-          response.data.accessToken,
-          response.data.refreshToken
-        );
-        AuthService.setCurrentUser(response.data.user);
+      if (response.status === "success" && response.data?.user) {
         return {
           success: true,
           user: response.data.user,
@@ -113,60 +107,42 @@ export class AuthService {
     }
   }
 
-  static setTokens(accessToken: string, refreshToken: string): void {
-    if (typeof window !== "undefined") {
-      localStorage.setItem(TOKEN_KEYS.ACCESS, accessToken);
-      localStorage.setItem(TOKEN_KEYS.REFRESH, refreshToken);
-    }
-  }
+  static async me(): Promise<AuthServiceResponse> {
+    try {
+      const response = await apiClient.get<BaseResponse<AuthResponse>>(
+        "/auth/me/"
+      );
 
-  static getAccessToken(): string | null {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem(TOKEN_KEYS.ACCESS);
-    }
-    return null;
-  }
-
-  static getRefreshToken(): string | null {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem(TOKEN_KEYS.REFRESH);
-    }
-    return null;
-  }
-
-  static clearTokens(): void {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(TOKEN_KEYS.ACCESS);
-      localStorage.removeItem(TOKEN_KEYS.REFRESH);
-      localStorage.removeItem(TOKEN_KEYS.USER);
-    }
-  }
-
-  static isAuthenticated(): boolean {
-    return AuthService.getAccessToken() !== null;
-  }
-
-  static getCurrentUser(): User | null {
-    if (typeof window !== "undefined") {
-      const userStr = localStorage.getItem(TOKEN_KEYS.USER);
-      if (userStr) {
-        try {
-          return JSON.parse(userStr) as User;
-        } catch {
-          return null;
-        }
+      if (response.status === "success" && response.data?.user) {
+        return {
+          success: true,
+          user: response.data.user,
+        };
       }
-    }
-    return null;
-  }
 
-  static setCurrentUser(user: User): void {
-    if (typeof window !== "undefined") {
-      localStorage.setItem(TOKEN_KEYS.USER, JSON.stringify(user));
+      return {
+        success: false,
+        error: response.message || "Unable to restore your session.",
+      };
+    } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        return { success: false };
+      }
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unable to restore your session.",
+      };
     }
   }
 
   static async logout(): Promise<void> {
-    AuthService.clearTokens();
+    try {
+      await apiClient.post("/auth/logout/");
+    } catch {
+      // The local auth state is cleared even if the server is unreachable.
+    }
   }
 }
