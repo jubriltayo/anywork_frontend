@@ -15,10 +15,24 @@ export class JobService {
     filters: JobSearchFilters = {}
   ): Promise<PaginatedResponse<Job>> {
     try {
-      return await apiClient.get<PaginatedResponse<Job>>("/jobs/", {
-        page,
-        ...filters,
-      });
+      const { location, ...rest } = filters;
+      const params: Record<string, unknown> = { page, ...rest };
+      const trimmedLocation = location?.trim();
+
+      if (trimmedLocation) {
+        // "City, State" values come from the location picker: filter by city.
+        const commaIndex = trimmedLocation.indexOf(",");
+        if (commaIndex > 0) {
+          params.location__city = trimmedLocation.slice(0, commaIndex).trim();
+        } else {
+          // Free-text locations (state, country, etc.) go through full-text search.
+          params.search = [rest.search, trimmedLocation]
+            .filter(Boolean)
+            .join(" ");
+        }
+      }
+
+      return await apiClient.get<PaginatedResponse<Job>>("/jobs/", params);
     } catch (error) {
       throw new Error(
         error instanceof Error ? error.message : "Failed to fetch jobs"
