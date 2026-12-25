@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { EmployerService } from "@/lib/services/employer";
 import { AnalyticsService } from "@/lib/services/analytics";
-import type { Analytics, Employer, Job } from "@/lib/types/api";
+import { ApplicationService } from "@/lib/services/application";
+import type { Analytics, Application, Employer, Job } from "@/lib/types/api";
+import { getEmployerProfileCompletion } from "@/lib/profile-completeness";
+import { ProfileOnboardingPrompt } from "@/components/profile/profile-onboarding-prompt";
 import { AppShell } from "@/components/layout/app-shell";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
@@ -41,6 +44,7 @@ export function EmployerDashboardContent({
   const [profile, setProfile] = useState<Employer | null>(initialProfile);
   const [analytics, setAnalytics] = useState<Analytics[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,16 +53,19 @@ export function EmployerDashboardContent({
     setLoading(true);
     setError(null);
     try {
-      const [profileRes, analyticsRes, jobsRes] = await Promise.all([
-        profile
-          ? Promise.resolve(profile)
-          : EmployerService.getProfile(user.user_id),
-        AnalyticsService.getAnalytics(),
-        EmployerService.getJobs(),
-      ]);
+      const [profileRes, analyticsData, jobsRes, applicationsData] =
+        await Promise.all([
+          profile
+            ? Promise.resolve(profile)
+            : EmployerService.getProfile(user.user_id),
+          AnalyticsService.getAllAnalytics(),
+          EmployerService.getJobs(),
+          ApplicationService.getAllApplications().catch(() => []),
+        ]);
       if (profileRes) setProfile(profileRes);
-      setAnalytics(analyticsRes.results ?? []);
+      setAnalytics(analyticsData);
       setJobs(jobsRes ?? []);
+      setApplications(applicationsData);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load your dashboard"
@@ -82,8 +89,16 @@ export function EmployerDashboardContent({
     0
   );
   const activeJobs = jobs.filter((j) => !isJobClosed(j));
+  const profileCompletion = getEmployerProfileCompletion(profile);
   const applyRate =
     totalViews > 0 ? ((totalApplications / totalViews) * 100).toFixed(1) : "0.0";
+
+  const recentApplicants = [...applications]
+    .sort(
+      (a, b) =>
+        new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime()
+    )
+    .slice(0, 5);
 
   const recentAnalytics = Array.from(
     analytics
@@ -148,6 +163,13 @@ export function EmployerDashboardContent({
           </Button>
         </div>
 
+        {!error && !profileCompletion.isComplete && (
+          <ProfileOnboardingPrompt
+            role="employer"
+            completion={profileCompletion}
+          />
+        )}
+
         {error ? (
           <ErrorState
             title="Unable to load your dashboard"
@@ -181,6 +203,59 @@ export function EmployerDashboardContent({
                   icon={<Icon name="trending_up" size={20} />}
                 />
               </div>
+            </section>
+
+            <section
+              aria-labelledby="recent-applicants-heading"
+              className="rounded-lg border border-border bg-surface shadow-sm overflow-hidden"
+            >
+              <div className="flex items-center justify-between gap-12 border-b border-border px-24 py-16">
+                <h2
+                  id="recent-applicants-heading"
+                  className="font-title text-title-md text-text"
+                >
+                  Recent applicants
+                </h2>
+                <Link
+                  href="/dashboard/applications"
+                  className="inline-flex min-h-[44px] items-center gap-4 font-label text-label-md text-primary hover:underline"
+                >
+                  View all <Icon name="arrow_forward" size={14} />
+                </Link>
+              </div>
+              {recentApplicants.length === 0 ? (
+                <p className="p-24 font-body text-body-md text-text-muted">
+                  No applications yet. Candidates will appear here once they apply.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {recentApplicants.map((app) => {
+                    const jobTitle =
+                      jobs.find((job) => job.job_id === app.job)?.title ??
+                      "Job listing";
+                    return (
+                      <li key={app.application_id} className="px-24 py-12">
+                        <div className="flex items-start justify-between gap-8">
+                          <div className="min-w-0">
+                            <p className="font-title text-title-md text-text truncate">
+                              {app.job_seeker_details?.full_name || "Applicant"}
+                            </p>
+                            <p className="font-body text-body-sm text-text-muted truncate">
+                              {jobTitle}
+                            </p>
+                          </div>
+                          <Badge variant="secondary" className="shrink-0">
+                            {app.status}
+                          </Badge>
+                        </div>
+                        <p className="mt-4 font-body text-body-xs text-text-muted">
+                          Applied {formatDate(app.applied_at)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start">
@@ -342,7 +417,7 @@ export function EmployerDashboardContent({
                       <Icon name="open_in_new" size={16} />
                       {profile.website.replace(/^https?:\/\//, "")}
                     </a>
-                  ) : (
+                  ) : !profileCompletion.isComplete ? (
                     <Link
                       href="/dashboard/profile"
                       className="inline-flex items-center gap-8 font-label text-label-lg text-primary hover:underline"
@@ -350,7 +425,7 @@ export function EmployerDashboardContent({
                       Complete your company profile
                       <Icon name="arrow_forward" size={16} />
                     </Link>
-                  )}
+                  ) : null}
                 </section>
               </aside>
             </div>
