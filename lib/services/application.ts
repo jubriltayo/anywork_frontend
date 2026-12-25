@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api/client";
+import { fetchAllPages } from "@/lib/api/pagination";
 import type {
   PaginatedResponse,
   Application,
@@ -30,6 +31,7 @@ export class ApplicationService {
 
   // Walks every page of the existing paginated endpoint so callers can show
   // accurate totals and status counts across all of the user's applications.
+  // The API viewset ignores query filters, so filters are applied client-side.
   static async getAllApplications(
     filters: {
       status?: string;
@@ -37,16 +39,15 @@ export class ApplicationService {
       job_seeker?: string;
     } = {}
   ): Promise<Application[]> {
-    const all: Application[] = [];
-    let page = 1;
-    const maxPages = 50;
-    while (page <= maxPages) {
-      const response = await this.getApplications(page, filters);
-      all.push(...(response.results ?? []));
-      if (!response.next) break;
-      page += 1;
-    }
-    return all;
+    const all = await fetchAllPages((page) =>
+      this.getApplications(page, filters)
+    );
+    return all.filter(
+      (application) =>
+        (!filters.status || application.status === filters.status) &&
+        (!filters.job || application.job === filters.job) &&
+        (!filters.job_seeker || application.job_seeker === filters.job_seeker)
+    );
   }
 
   static async getApplicationById(applicationId: string): Promise<Application> {
@@ -112,9 +113,17 @@ export class ApplicationService {
     data: ApplicationUpdateData
   ): Promise<Application> {
     try {
+      const payload: ApplicationUpdateData = {};
+      if (data.cover_letter !== undefined) {
+        payload.cover_letter = data.cover_letter;
+      }
+      if (Object.keys(payload).length === 0) {
+        throw new Error("No changes to update");
+      }
+
       const application = await apiClient.patch<Application>(
         `/applications/${applicationId}/`,
-        data
+        payload
       );
 
       if (application) {

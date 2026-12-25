@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { EmployerService } from "@/lib/services/employer";
+import { ApplicationService } from "@/lib/services/application";
 import type { Job } from "@/lib/types/api";
 import { AppShell } from "@/components/layout/app-shell";
 import { Icon } from "@/components/ui/icon";
@@ -17,13 +18,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatJobType } from "@/lib/utils/job";
 import { cn, formatDate } from "@/lib/utils";
 
-type JobStatus = "active" | "closing-soon" | "closed";
+type JobStatus = "active" | "closing-soon" | "expired" | "closed";
 type JobFilter = "all" | "active" | "closed";
 
 function getJobStatus(job: Job): JobStatus {
   const expired =
     Boolean(job.expires_at) && new Date(job.expires_at) < new Date();
-  if (!job.is_active || expired) return "closed";
+  if (expired) return "expired";
+  if (!job.is_active) return "closed";
   if (
     job.expires_at &&
     new Date(job.expires_at) <
@@ -43,6 +45,7 @@ const STATUS_META: Record<
 > = {
   active: { label: "Active", variant: "success-subtle" },
   "closing-soon": { label: "Closing soon", variant: "warning-subtle" },
+  expired: { label: "Expired", variant: "subtle" },
   closed: { label: "Closed", variant: "subtle" },
 };
 
@@ -55,11 +58,15 @@ export function EmployerJobsPageContent() {
   }, [user, router]);
 
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [applicantCounts, setApplicantCounts] = useState<
+    Record<string, number>
+  >({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<JobFilter>("all");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmCloseId, setConfirmCloseId] = useState<string | null>(null);
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [reopeningId, setReopeningId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -67,8 +74,16 @@ export function EmployerJobsPageContent() {
     setLoading(true);
     setError(null);
     try {
-      const jobsRes = await EmployerService.getJobs();
+      const [jobsRes, applications] = await Promise.all([
+        EmployerService.getJobs(),
+        ApplicationService.getAllApplications().catch(() => []),
+      ]);
       setJobs(jobsRes ?? []);
+      const counts: Record<string, number> = {};
+      for (const app of applications) {
+        counts[app.job] = (counts[app.job] ?? 0) + 1;
+      }
+      setApplicantCounts(counts);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load jobs");
     } finally {
@@ -80,35 +95,67 @@ export function EmployerJobsPageContent() {
     loadData();
   }, [loadData]);
 
-  const handleConfirmDelete = async () => {
-    if (!confirmDeleteId) return;
-    setDeletingId(confirmDeleteId);
+  const handleConfirmClose = async () => {
+    if (!confirmCloseId) return;
+    setClosingId(confirmCloseId);
     setActionError(null);
     try {
-      await EmployerService.deleteJob(confirmDeleteId);
-      setJobs((prev) => prev.filter((j) => j.job_id !== confirmDeleteId));
-      setConfirmDeleteId(null);
+      await EmployerService.deleteJob(confirmCloseId);
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.job_id === confirmCloseId ? { ...j, is_active: false } : j
+        )
+      );
+      setConfirmCloseId(null);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : "Failed to delete job posting"
+        err instanceof Error ? err.message : "Failed to close job posting"
       );
-      setConfirmDeleteId(null);
+      setConfirmCloseId(null);
     } finally {
-      setDeletingId(null);
+      setClosingId(null);
+    }
+  };
+
+  const handleReopen = async (job: Job) => {
+    setReopeningId(job.job_id);
+    setActionError(null);
+    try {
+      const updated = await EmployerService.toggleJobActive(job.job_id, true);
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.job_id === job.job_id
+            ? { ...j, is_active: updated.is_active }
+            : j
+        )
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to reopen job posting"
+      );
+    } finally {
+      setReopeningId(null);
     }
   };
 
   const filtered = jobs.filter((job) => {
     if (filter === "all") return true;
     const status = getJobStatus(job);
-    if (filter === "active") return status !== "closed";
-    return status === "closed";
+    const isInactive = status === "closed" || status === "expired";
+    if (filter === "active") return !isInactive;
+    return isInactive;
   });
 
   const counts: Record<JobFilter, number> = {
     all: jobs.length,
-    active: jobs.filter((j) => getJobStatus(j) !== "closed").length,
-    closed: jobs.filter((j) => getJobStatus(j) === "closed").length,
+    active: jobs.filter((j) => {
+      const status = getJobStatus(j);
+      return status !== "closed" && status !== "expired";
+    }).length,
+    closed: jobs.filter((j) => {
+      const status = getJobStatus(j);
+      return status === "closed" || status === "expired";
+    }).length,
   };
 
   const filters: { key: JobFilter; label: string }[] = [
@@ -117,7 +164,7 @@ export function EmployerJobsPageContent() {
     { key: "closed", label: "Closed" },
   ];
 
-  const deletingJob = jobs.find((j) => j.job_id === confirmDeleteId);
+  const closingJob = jobs.find((j) => j.job_id === confirmCloseId);
 
   return (
     <AppShell>
@@ -128,7 +175,7 @@ export function EmployerJobsPageContent() {
               My job listings
             </h1>
             <p className="font-body text-body-md text-text-muted">
-              Edit role details or remove listings you no longer need.
+              Edit role details or close listings you no longer need.
             </p>
           </div>
           <Button asChild className="w-full sm:w-auto shrink-0">
@@ -244,14 +291,14 @@ export function EmployerJobsPageContent() {
                   <table className="w-full text-left">
                     <thead>
                       <tr className="border-b border-border bg-surface-subtle/60">
-                        {["Role", "Type & location", "Status", "Actions"].map(
+                        {["Role", "Type & location", "Applicants", "Status", "Actions"].map(
                           (heading, index) => (
                             <th
                               key={heading}
                               scope="col"
                               className={cn(
                                 "whitespace-nowrap px-24 py-12 font-label text-label-md uppercase tracking-wide text-text-muted",
-                                index === 3 && "text-right"
+                                index === 4 && "text-right"
                               )}
                             >
                               {heading}
@@ -295,6 +342,14 @@ export function EmployerJobsPageContent() {
                               </p>
                             </td>
                             <td className="whitespace-nowrap px-24 py-16">
+                              <Link
+                                href="/dashboard/applications"
+                                className="font-mono text-mono-md text-text tabular-nums hover:text-primary transition-colors duration-150 ease-out"
+                              >
+                                {applicantCounts[job.job_id] ?? 0}
+                              </Link>
+                            </td>
+                            <td className="whitespace-nowrap px-24 py-16">
                               <Badge variant={meta.variant}>{meta.label}</Badge>
                             </td>
                             <td className="px-24 py-16 text-right">
@@ -311,15 +366,35 @@ export function EmployerJobsPageContent() {
                                 >
                                   View
                                 </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(job.job_id)}
-                                  disabled={deletingId === job.job_id}
-                                  aria-label={`Delete ${job.title}`}
-                                  className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-danger hover:bg-danger-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out disabled:opacity-50"
-                                >
-                                  Delete
-                                </button>
+                                {status !== "closed" && status !== "expired" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setConfirmCloseId(job.job_id)
+                                    }
+                                    disabled={closingId === job.job_id}
+                                    aria-label={`Close job: ${job.title}`}
+                                    className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-danger hover:bg-danger-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out disabled:opacity-50"
+                                  >
+                                    Close job
+                                  </button>
+                                )}
+                                {status === "closed" &&
+                                  !job.is_active &&
+                                  job.expires_at &&
+                                  new Date(job.expires_at) > new Date() && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleReopen(job)}
+                                      disabled={reopeningId === job.job_id}
+                                      aria-label={`Reopen job: ${job.title}`}
+                                      className="inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-primary hover:bg-primary-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors duration-150 ease-out disabled:opacity-50"
+                                    >
+                                      {reopeningId === job.job_id
+                                        ? "Reopening…"
+                                        : "Reopen"}
+                                    </button>
+                                  )}
                               </div>
                             </td>
                           </tr>
@@ -360,6 +435,12 @@ export function EmployerJobsPageContent() {
                                 ? `Closes ${formatDate(job.expires_at)}`
                                 : "No closing date"}
                             </p>
+                            <p className="mt-2 font-body text-body-sm text-text-muted">
+                              {applicantCounts[job.job_id] ?? 0}{" "}
+                              {(applicantCounts[job.job_id] ?? 0) === 1
+                                ? "applicant"
+                                : "applicants"}
+                            </p>
                           </div>
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </div>
@@ -376,14 +457,33 @@ export function EmployerJobsPageContent() {
                           >
                             View
                           </Link>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(job.job_id)}
-                            disabled={deletingId === job.job_id}
-                            className="ml-auto inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-danger hover:bg-danger-subtle transition-colors duration-150 ease-out disabled:opacity-50"
-                          >
-                            Delete
-                          </button>
+                          {status !== "closed" && status !== "expired" && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCloseId(job.job_id)}
+                              disabled={closingId === job.job_id}
+                              aria-label={`Close job: ${job.title}`}
+                              className="ml-auto inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-danger hover:bg-danger-subtle transition-colors duration-150 ease-out disabled:opacity-50"
+                            >
+                              Close job
+                            </button>
+                          )}
+                          {status === "closed" &&
+                            !job.is_active &&
+                            job.expires_at &&
+                            new Date(job.expires_at) > new Date() && (
+                              <button
+                                type="button"
+                                onClick={() => handleReopen(job)}
+                                disabled={reopeningId === job.job_id}
+                                aria-label={`Reopen job: ${job.title}`}
+                                className="ml-auto inline-flex min-h-[44px] items-center rounded-control px-8 font-label text-label-lg text-primary hover:bg-primary-subtle transition-colors duration-150 ease-out disabled:opacity-50"
+                              >
+                                {reopeningId === job.job_id
+                                  ? "Reopening…"
+                                  : "Reopen"}
+                              </button>
+                            )}
                         </div>
                       </article>
                     );
@@ -396,21 +496,21 @@ export function EmployerJobsPageContent() {
       </div>
 
       <ConfirmDialog
-        open={Boolean(confirmDeleteId)}
+        open={Boolean(confirmCloseId)}
         onOpenChange={(open) => {
-          if (!open) setConfirmDeleteId(null);
+          if (!open) setConfirmCloseId(null);
         }}
         title={
-          deletingJob
-            ? `Delete "${deletingJob.title}"?`
-            : "Delete this job posting?"
+          closingJob
+            ? `Close "${closingJob.title}"?`
+            : "Close this job posting?"
         }
-        description="This removes the listing and its applications for candidates. This cannot be undone."
-        confirmLabel="Delete job"
+        description="This closes the listing and hides it from job seekers. Existing applications are kept so you can still review them."
+        confirmLabel="Close job"
         cancelLabel="Keep listing"
-        onConfirm={handleConfirmDelete}
+        onConfirm={handleConfirmClose}
         danger
-        loading={Boolean(deletingId)}
+        loading={Boolean(closingId)}
       />
     </AppShell>
   );

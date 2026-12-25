@@ -1,4 +1,5 @@
-import { apiClient } from "@/lib/api/client";
+import { ApiError, apiClient } from "@/lib/api/client";
+import { fetchAllPages } from "@/lib/api/pagination";
 import type {
   PaginatedResponse,
   Employer,
@@ -45,6 +46,7 @@ export class EmployerService {
       }
       throw new Error("Failed to update employer profile");
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       throw new Error(
         error instanceof Error
           ? error.message
@@ -56,10 +58,9 @@ export class EmployerService {
   // Categories
   static async getCategories(): Promise<Category[]> {
     try {
-      const response =
-        await apiClient.get<PaginatedResponse<Category>>("/categories/");
-
-      return response.results ?? [];
+      return await fetchAllPages((page) =>
+        apiClient.get<PaginatedResponse<Category>>("/categories/", { page })
+      );
     } catch (error) {
       throw new Error(
         error instanceof Error ? error.message : "Failed to fetch categories"
@@ -87,10 +88,9 @@ export class EmployerService {
   // Locations
   static async getLocations(): Promise<JobLocation[]> {
     try {
-      const response =
-        await apiClient.get<PaginatedResponse<JobLocation>>("/locations/");
-
-      return response.results ?? [];
+      return await fetchAllPages((page) =>
+        apiClient.get<PaginatedResponse<JobLocation>>("/locations/", { page })
+      );
     } catch (error) {
       throw new Error(
         error instanceof Error ? error.message : "Failed to fetch locations"
@@ -120,10 +120,9 @@ export class EmployerService {
   // Job Management
   static async getJobs(): Promise<Job[]> {
     try {
-      const response = await apiClient.get<PaginatedResponse<Job>>(
-        "/employer/jobs/"
+      return await fetchAllPages((page) =>
+        apiClient.get<PaginatedResponse<Job>>("/employer/jobs/", { page })
       );
-      return response.results;
     } catch (error) {
       throw new Error(
         error instanceof Error ? error.message : "Failed to fetch jobs"
@@ -155,6 +154,7 @@ export class EmployerService {
       }
       throw new Error("Failed to create job");
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       throw new Error(
         error instanceof Error ? error.message : "Failed to create job"
       );
@@ -170,8 +170,29 @@ export class EmployerService {
       }
       throw new Error("Failed to update job");
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       throw new Error(
         error instanceof Error ? error.message : "Failed to update job"
+      );
+    }
+  }
+
+  static async toggleJobActive(
+    jobId: string,
+    isActive: boolean
+  ): Promise<Job> {
+    try {
+      const job = await apiClient.patch<Job>(`/employer/jobs/${jobId}/`, {
+        is_active: isActive,
+      });
+      if (job) return job;
+      throw new Error("Failed to update job status");
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new Error(
+        error instanceof Error
+          ? error.message
+          : "Failed to update job status"
       );
     }
   }
@@ -191,10 +212,20 @@ export class EmployerService {
     jobId: string
   ): Promise<PaginatedResponse<Application>> {
     try {
-      return await apiClient.get<PaginatedResponse<Application>>(
-        "/applications/",
-        { job: jobId }
+      // The API viewset ignores query filters, so fetch every page and
+      // filter to the requested job client-side.
+      const all = await fetchAllPages((page) =>
+        apiClient.get<PaginatedResponse<Application>>("/applications/", {
+          page,
+        })
       );
+      const results = all.filter((application) => application.job === jobId);
+      return {
+        count: results.length,
+        next: null,
+        previous: null,
+        results,
+      };
     } catch (error) {
       throw new Error(
         error instanceof Error ? error.message : "Failed to fetch applications"

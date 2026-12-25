@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { EmployerService } from "@/lib/services/employer";
+import { ApplicationService } from "@/lib/services/application";
 import type { Application, Job } from "@/lib/types/api";
 import { AppShell } from "@/components/layout/app-shell";
 import { Icon } from "@/components/ui/icon";
@@ -58,53 +59,56 @@ export function EmployerApplicationsPageContent() {
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selectedJob, setSelectedJob] = useState<string | null>(null);
-  const [applications, setApplications] = useState<Application[]>([]);
+  const [allApplications, setAllApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
-  const [appsLoading, setAppsLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [expandedApp, setExpandedApp] = useState<string | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [appsError, setAppsError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [resumeAction, setResumeAction] = useState<{
+    applicationId: string;
+    kind: "view" | "download";
+  } | null>(null);
 
-  const loadApplications = useCallback(async (jobId: string) => {
-    setAppsLoading(true);
-    setAppsError(null);
-    try {
-      const res = await EmployerService.getApplicationsForJob(jobId);
-      setApplications(res.results ?? []);
-    } catch (err) {
-      setAppsError(
-        err instanceof Error ? err.message : "Failed to load applications"
-      );
-    } finally {
-      setAppsLoading(false);
-    }
-  }, []);
-
-  const loadJobs = useCallback(async () => {
+  const loadData = useCallback(async () => {
     if (!requireAuth()) return;
     setLoading(true);
     setLoadError(null);
     try {
-      const jobsData = await EmployerService.getJobs();
+      const [jobsData, applicationsData] = await Promise.all([
+        EmployerService.getJobs(),
+        ApplicationService.getAllApplications(),
+      ]);
       setJobs(jobsData ?? []);
-      if (jobsData.length > 0) {
-        setSelectedJob(jobsData[0].job_id);
-        await loadApplications(jobsData[0].job_id);
-      }
+      setAllApplications(applicationsData ?? []);
+      setSelectedJob((current) => {
+        if (current && jobsData.some((j) => j.job_id === current)) {
+          return current;
+        }
+        return jobsData[0]?.job_id ?? null;
+      });
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Failed to load jobs");
+      setLoadError(
+        err instanceof Error ? err.message : "Failed to load applications"
+      );
     } finally {
       setLoading(false);
     }
-  }, [requireAuth, loadApplications]);
+  }, [requireAuth]);
 
   useEffect(() => {
-    loadJobs();
-  }, [loadJobs]);
+    loadData();
+  }, [loadData]);
+
+  const applications = useMemo(
+    () =>
+      selectedJob
+        ? allApplications.filter((app) => app.job === selectedJob)
+        : [],
+    [allApplications, selectedJob]
+  );
 
   const handleJobSelect = (jobId: string) => {
     if (jobId === selectedJob) return;
@@ -113,8 +117,7 @@ export function EmployerApplicationsPageContent() {
     setSearch("");
     setStatusFilter("all");
     setActionError(null);
-    setApplications([]);
-    loadApplications(jobId);
+    setResumeAction(null);
   };
 
   const handleStatusChange = async (
@@ -123,19 +126,66 @@ export function EmployerApplicationsPageContent() {
   ) => {
     setUpdating(appId);
     setActionError(null);
+    const previous = allApplications;
+    setAllApplications((prev) =>
+      prev.map((a) => (a.application_id === appId ? { ...a, status } : a))
+    );
     try {
       await EmployerService.updateApplicationStatus(appId, status);
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.application_id === appId ? { ...a, status } : a
-        )
-      );
     } catch (err) {
+      setAllApplications(previous);
       setActionError(
         err instanceof Error ? err.message : "Failed to update application status"
       );
     } finally {
       setUpdating(null);
+    }
+  };
+
+  const handleResumeAction = async (
+    app: Application,
+    kind: "view" | "download"
+  ) => {
+    if (resumeAction) return;
+    setActionError(null);
+    let previewWindow: Window | null = null;
+    if (kind === "view") {
+      previewWindow = window.open("", "_blank");
+      if (previewWindow) previewWindow.opener = null;
+    }
+    setResumeAction({ applicationId: app.application_id, kind });
+    try {
+      const fresh = await ApplicationService.getApplicationById(
+        app.application_id
+      );
+      const details = fresh.resume_details;
+      if (!details?.file_url) {
+        throw new Error("No resume attached to this application");
+      }
+      if (kind === "view") {
+        if (previewWindow) {
+          previewWindow.location.href = details.file_url;
+        } else {
+          window.open(details.file_url, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        const link = document.createElement("a");
+        link.href = details.file_url;
+        link.download = details.uploaded_at
+          ? `Resume - ${formatDate(details.uploaded_at)}.pdf`
+          : "Resume.pdf";
+        link.rel = "noopener noreferrer";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (err) {
+      if (previewWindow && !previewWindow.closed) previewWindow.close();
+      setActionError(
+        err instanceof Error ? err.message : "Failed to open resume"
+      );
+    } finally {
+      setResumeAction(null);
     }
   };
 
@@ -198,7 +248,7 @@ export function EmployerApplicationsPageContent() {
           <ErrorState
             title="Unable to load your jobs"
             description={loadError}
-            onRetry={loadJobs}
+            onRetry={loadData}
             action={{ label: "Back to dashboard", href: "/dashboard" }}
           />
         ) : jobs.length === 0 ? (
@@ -365,26 +415,7 @@ export function EmployerApplicationsPageContent() {
                 </div>
               )}
 
-              {appsLoading ? (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="flex flex-col gap-12"
-                >
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <Skeleton key={i} className="h-[96px] rounded-lg" />
-                  ))}
-                  <span className="sr-only">Loading candidates…</span>
-                </div>
-              ) : appsError ? (
-                <ErrorState
-                  title="Unable to load applications"
-                  description={appsError}
-                  onRetry={() =>
-                    selectedJob && loadApplications(selectedJob)
-                  }
-                />
-              ) : filtered.length === 0 ? (
+              {filtered.length === 0 ? (
                 <EmptyState
                   icon={<Icon name="people" size={24} />}
                   title={
@@ -519,28 +550,43 @@ export function EmployerApplicationsPageContent() {
                               </div>
                             )}
 
-                            {resume?.file_url ? (
+                            {resume ? (
                               <div className="flex flex-wrap items-center gap-8">
-                                <a
-                                  href={resume.file_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex min-h-[44px] items-center gap-8 rounded-control border border-border px-16 py-8 font-label text-label-lg text-text hover:border-primary hover:text-primary transition-colors duration-150 ease-out"
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={Boolean(resumeAction)}
+                                  onClick={() =>
+                                    handleResumeAction(app, "view")
+                                  }
                                 >
                                   <Icon name="visibility" size={18} />
-                                  Preview resume
-                                </a>
-                                <a
-                                  href={resume.file_url}
-                                  download={resume.file_name}
-                                  className="inline-flex min-h-[44px] items-center gap-8 rounded-control border border-border px-16 py-8 font-label text-label-lg text-text hover:border-primary hover:text-primary transition-colors duration-150 ease-out"
+                                  {resumeAction?.applicationId ===
+                                    app.application_id &&
+                                  resumeAction.kind === "view"
+                                    ? "Opening…"
+                                    : "Preview resume"}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={Boolean(resumeAction)}
+                                  onClick={() =>
+                                    handleResumeAction(app, "download")
+                                  }
                                 >
                                   <Icon name="download" size={18} />
-                                  Download
-                                </a>
-                                {resume.file_name && (
-                                  <span className="font-body text-body-sm text-text-muted break-all">
-                                    {resume.file_name}
+                                  {resumeAction?.applicationId ===
+                                    app.application_id &&
+                                  resumeAction.kind === "download"
+                                    ? "Downloading…"
+                                    : "Download"}
+                                </Button>
+                                {resume.uploaded_at && (
+                                  <span className="font-body text-body-sm text-text-muted">
+                                    Uploaded {formatDate(resume.uploaded_at)}
                                   </span>
                                 )}
                               </div>
