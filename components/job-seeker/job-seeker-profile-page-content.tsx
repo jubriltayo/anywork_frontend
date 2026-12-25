@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FileUpload } from "@/components/ui/file-upload";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AppShell } from "@/components/layout/app-shell";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
 
 export function JobSeekerProfilePageContent() {
   const { requireAuth, user } = useAuth();
@@ -38,12 +38,12 @@ export function JobSeekerProfilePageContent() {
     try {
       const [profileRes, resumesRes, skillsRes] = await Promise.all([
         JobSeekerService.getProfile(user.user_id),
-        JobSeekerService.getResumes(),
-        JobSeekerService.getSkills(),
+        JobSeekerService.getAllResumes(),
+        JobSeekerService.getAllSkills(),
       ]);
       setProfile(profileRes);
-      setResumes(resumesRes.results ?? []);
-      setSkills(skillsRes.results ?? []);
+      setResumes(resumesRes);
+      setSkills(skillsRes);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load your profile"
@@ -364,12 +364,15 @@ function ResumePanel({
   const [deletingResumeId, setDeletingResumeId] = useState<string | null>(null);
 
   const handleFile = async (file: File) => {
-    if (file.type !== "application/pdf") {
-      setError("Only PDF files are allowed");
+    const isPdf =
+      file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      setError("Only PDF files are allowed.");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setError("File must be under 10MB");
+      setError("The maximum file size that can be uploaded is 10MB.");
       return;
     }
     setError("");
@@ -410,7 +413,7 @@ function ResumePanel({
           if (!open) setConfirmDeleteResumeId(null);
         }}
         title="Delete this resume?"
-        description="Applications that used this file will no longer be able to share it with employers."
+        description="This removes the CV from your library. Employers you've already applied to can still see it."
         confirmLabel="Delete resume"
         cancelLabel="Cancel"
         onConfirm={handleConfirmDelete}
@@ -465,36 +468,44 @@ function ResumePanel({
           />
         ) : (
           <ul className="flex flex-col gap-12">
-            {resumes.map((r) => (
-              <li
-                key={r.resume_id}
-                className="flex flex-col gap-12 rounded-lg border border-border bg-surface p-16 shadow-sm sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-12 min-w-0">
-                  <span className="flex h-40 w-40 shrink-0 items-center justify-center rounded-control bg-primary-subtle text-on-primary-subtle">
-                    <Icon name="description" size={20} />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="font-title text-title-md text-text truncate">
-                      Resume
-                    </h3>
-                    <p className="font-body text-body-sm text-text-muted">
-                      Uploaded {formatDate(r.uploaded_at)}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setConfirmDeleteResumeId(r.resume_id)}
-                  disabled={deletingResumeId === r.resume_id}
+            {resumes.map((r) => {
+              const resumeName = r.original_name?.trim();
+              const resumeLabel =
+                resumeName || `Resume, uploaded ${formatDateTime(r.uploaded_at)}`;
+              return (
+                <li
+                  key={r.resume_id}
+                  className="flex flex-col gap-12 rounded-lg border border-border bg-surface p-16 shadow-sm sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <Icon name="delete" size={16} />
-                  {deletingResumeId === r.resume_id ? "Deleting…" : "Delete"}
-                </Button>
-              </li>
-            ))}
+                  <div className="flex items-center gap-12 min-w-0">
+                    <span className="flex h-40 w-40 shrink-0 items-center justify-center rounded-control bg-primary-subtle text-on-primary-subtle">
+                      <Icon name="description" size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <h3
+                        className="font-title text-title-md text-text truncate"
+                        title={resumeLabel}
+                      >
+                        {resumeLabel}
+                      </h3>
+                      <p className="font-body text-body-sm text-text-muted">
+                        Uploaded {formatDate(r.uploaded_at)}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setConfirmDeleteResumeId(r.resume_id)}
+                    disabled={deletingResumeId === r.resume_id}
+                  >
+                    <Icon name="delete" size={16} />
+                    {deletingResumeId === r.resume_id ? "Deleting…" : "Delete"}
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

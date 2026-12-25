@@ -5,7 +5,9 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import { JobService } from "@/lib/services/job";
 import { ApplicationService } from "@/lib/services/application";
-import type { Application, Job, JobSeeker } from "@/lib/types/api";
+import type { Application, Job, JobSeeker, Resume, Skill } from "@/lib/types/api";
+import { getJobSeekerProfileCompletion } from "@/lib/profile-completeness";
+import { ProfileOnboardingPrompt } from "@/components/profile/profile-onboarding-prompt";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
@@ -37,24 +39,18 @@ const STATUS_CONFIG: Record<
 
 function getJobTitle(app: Application): string {
   if (app.job_details?.title) return app.job_details.title;
-  if (app.job && typeof app.job === "object") return app.job.title;
   return `Application #${app.application_id.slice(0, 8)}`;
 }
 
 function getJobMeta(app: Application): string {
   const parts: string[] = [];
-  const job = app.job_details ?? (app.job && typeof app.job === "object" ? app.job : null);
-  if (job?.category?.name) parts.push(job.category.name);
-  if (job?.location?.city) parts.push(job.location.city);
+  if (app.job_details?.company) parts.push(app.job_details.company);
   parts.push(`Applied ${formatRelativeTime(app.applied_at)}`);
   return parts.join(" · ");
 }
 
 function getJobId(app: Application): string | null {
-  if (app.job_details?.job_id) return app.job_details.job_id;
-  if (app.job && typeof app.job === "object") return app.job.job_id;
-  if (typeof app.job === "string") return app.job;
-  return null;
+  return typeof app.job === "string" && app.job ? app.job : null;
 }
 
 interface JobSeekerDashboardContentProps {
@@ -74,6 +70,8 @@ export function JobSeekerDashboardContent({
   const [profile, setProfile] = useState<JobSeeker | null>(initialProfile);
   const [applications, setApplications] = useState<Application[]>([]);
   const [recentJobs, setRecentJobs] = useState<Job[]>([]);
+  const [resumes, setResumes] = useState<Resume[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,16 +80,21 @@ export function JobSeekerDashboardContent({
     setLoading(true);
     setError(null);
     try {
-      const [apps, jobsRes, profileRes] = await Promise.all([
-        ApplicationService.getAllApplications(),
-        JobService.getJobs(1, {}),
-        profile
-          ? Promise.resolve(profile)
-          : JobSeekerService.getProfile(user.user_id).catch(() => null),
-      ]);
+      const [apps, jobsRes, profileRes, resumesRes, skillsRes] =
+        await Promise.all([
+          ApplicationService.getAllApplications(),
+          JobService.getJobs(1, {}),
+          profile
+            ? Promise.resolve(profile)
+            : JobSeekerService.getProfile(user.user_id).catch(() => null),
+          JobSeekerService.getAllResumes(),
+          JobSeekerService.getAllSkills(),
+        ]);
       setApplications(apps);
       setRecentJobs((jobsRes.results ?? []).slice(0, 3));
       if (profileRes) setProfile(profileRes);
+      setResumes(resumesRes);
+      setSkills(skillsRes);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load dashboard"
@@ -110,6 +113,7 @@ export function JobSeekerDashboardContent({
     pending: applications.filter((a: Application) => a.status === "pending").length,
     reviewed: applications.filter((a: Application) => a.status === "reviewed").length,
     accepted: applications.filter((a: Application) => a.status === "accepted").length,
+    rejected: applications.filter((a: Application) => a.status === "rejected").length,
   };
 
   const recent = [...applications]
@@ -122,7 +126,12 @@ export function JobSeekerDashboardContent({
     ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim()
     : "";
   const displayName = fullName || user?.email?.split("@")[0] || "";
-  const greetingName = profile?.first_name || user?.email?.split("@")[0];
+  const greetingName = profile?.first_name?.trim();
+  const profileCompletion = getJobSeekerProfileCompletion(
+    profile,
+    resumes,
+    skills
+  );
 
   if (loading) {
     return (
@@ -153,7 +162,7 @@ export function JobSeekerDashboardContent({
         <div className="flex flex-col gap-16 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="font-headline text-headline-lg-mobile lg:text-headline-md text-text">
-              {greetingName ? `Welcome back, ${greetingName}` : "Welcome back"}
+              {greetingName ? `Welcome, ${greetingName}` : "Welcome"}
             </h1>
             <p className="mt-4 font-body text-body-md text-text-muted">
               Track your active applications and keep your profile ready for
@@ -167,6 +176,13 @@ export function JobSeekerDashboardContent({
             </Link>
           </Button>
         </div>
+
+        {!error && !profileCompletion.isComplete && (
+          <ProfileOnboardingPrompt
+            role="job_seeker"
+            completion={profileCompletion}
+          />
+        )}
 
         {error ? (
           <ErrorState
@@ -186,14 +202,14 @@ export function JobSeekerDashboardContent({
                   valueClassName="text-warning"
                 />
                 <StatCard
-                  title="Reviewed"
-                  value={counts.reviewed}
-                  valueClassName="text-info"
-                />
-                <StatCard
                   title="Accepted"
                   value={counts.accepted}
                   valueClassName="text-success"
+                />
+                <StatCard
+                  title="Rejected"
+                  value={counts.rejected}
+                  valueClassName="text-danger"
                 />
               </div>
             </section>

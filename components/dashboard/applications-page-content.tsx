@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useAllApplications } from "@/lib/hooks/use-applications";
 import Link from "next/link";
 import type { Application } from "@/lib/types/api";
-import { getCachedEmployer } from "@/lib/cache";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -37,39 +36,18 @@ type StatusFilter = (typeof FILTERS)[number];
 
 const PAGE_SIZE = 8;
 
-function getJob(app: Application) {
-  if (app.job_details && typeof app.job_details === "object") {
-    return app.job_details;
-  }
-  if (app.job && typeof app.job === "object") return app.job;
-  return null;
+function getJobId(app: Application): string | null {
+  return typeof app.job === "string" && app.job ? app.job : null;
 }
 
 function CompanyLine({ app }: { app: Application }) {
-  const job = getJob(app);
-  const employerId = job?.employer;
-  const [company, setCompany] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    if (employerId) {
-      getCachedEmployer(employerId).then((profile) => {
-        if (active && profile?.company_name) setCompany(profile.company_name);
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [employerId]);
-
-  const parts = [company, job?.location?.city].filter(Boolean);
-  if (parts.length === 0) return null;
-  return <>{parts.join(" · ")}</>;
+  const company = app.job_details?.company;
+  if (!company) return null;
+  return <>{company}</>;
 }
 
 function JobTitle({ app }: { app: Application }) {
-  const job = getJob(app);
-  if (job?.title) return <>{job.title}</>;
+  if (app.job_details?.title) return <>{app.job_details.title}</>;
   return <>Application #{app.application_id.slice(0, 8)}</>;
 }
 
@@ -286,7 +264,7 @@ export function ApplicationsPageContent() {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {visible.map((app) => {
-                    const jobId = getJob(app)?.job_id;
+                    const jobId = getJobId(app);
                     return (
                       <tr
                         key={app.application_id}
@@ -337,7 +315,7 @@ export function ApplicationsPageContent() {
             {/* Mobile cards */}
             <div className="flex flex-col gap-12 md:hidden">
               {visible.map((app) => {
-                const jobId = getJob(app)?.job_id;
+                const jobId = getJobId(app);
                 return (
                   <article
                     key={app.application_id}

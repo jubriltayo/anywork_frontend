@@ -4,6 +4,7 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { ApiError } from "@/lib/api/client";
 import { EmployerService } from "@/lib/services/employer";
 import type { Employer } from "@/lib/types/api";
 import { AppShell } from "@/components/layout/app-shell";
@@ -28,6 +29,7 @@ export function EmployerProfilePageContent() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [websiteError, setWebsiteError] = useState("");
 
   const loadProfile = useCallback(async () => {
     if (!requireAuth() || !user) return;
@@ -53,19 +55,37 @@ export function EmployerProfilePageContent() {
     e.preventDefault();
     if (!profile || !user) return;
     setError("");
+    setWebsiteError("");
     setSaving(true);
     try {
-      await EmployerService.updateProfile(user.user_id, {
+      const updated = await EmployerService.updateProfile(user.user_id, {
         company_name: profile.company_name,
         company_description: profile.company_description ?? null,
-        website: profile.website ?? null,
+        website: profile.website?.trim() || null,
       });
+      setProfile(updated);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to update your profile"
-      );
+      if (err instanceof ApiError) {
+        const fieldWebsiteError = err.fieldErrors.website ?? "";
+        setWebsiteError(fieldWebsiteError);
+        const otherMessages = Object.entries(err.fieldErrors)
+          .filter(([field]) => field !== "website")
+          .map(([, message]) => message)
+          .filter(Boolean);
+        setError(
+          otherMessages.length > 0
+            ? otherMessages.join(" ")
+            : fieldWebsiteError
+              ? ""
+              : err.message
+        );
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Failed to update your profile"
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -161,14 +181,30 @@ export function EmployerProfilePageContent() {
                 </label>
                 <Input
                   id="company-website"
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={profile.website ?? ""}
-                  onChange={(e) =>
-                    setProfile({ ...profile, website: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setWebsiteError("");
+                    setProfile({ ...profile, website: e.target.value });
+                  }}
                   placeholder="https://yourcompany.com"
                   autoComplete="url"
+                  error={Boolean(websiteError)}
+                  aria-invalid={websiteError ? true : undefined}
+                  aria-describedby={
+                    websiteError ? "company-website-error" : undefined
+                  }
                 />
+                {websiteError && (
+                  <p
+                    id="company-website-error"
+                    role="alert"
+                    className="mt-8 font-label text-label-md text-danger"
+                  >
+                    {websiteError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -189,6 +225,7 @@ export function EmployerProfilePageContent() {
                   }
                   placeholder="Tell candidates what your company does and what it's like to work there."
                   rows={6}
+                  required
                 />
               </div>
 
@@ -217,6 +254,7 @@ export function EmployerProfilePageContent() {
                   onClick={() => {
                     loadProfile();
                     setError("");
+                    setWebsiteError("");
                   }}
                 >
                   Discard
