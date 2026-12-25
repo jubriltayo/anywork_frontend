@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { formatRelativeTime, formatDate } from "@/lib/utils";
+import { formatSalary } from "@/lib/utils/job";
 import type { Job } from "@/lib/types/api";
 import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
-import { getCachedEmployer } from "@/lib/cache";
 import { cn } from "@/lib/utils";
 
 const JOB_TYPE_LABELS: Record<string, string> = {
@@ -24,16 +23,6 @@ interface JobCardProps {
 }
 
 export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardProps) {
-  const [employer, setEmployer] = useState<{ company_name: string } | null>(null);
-
-  useEffect(() => {
-    if (showCompany && job.employer) {
-      getCachedEmployer(job.employer).then((e) => {
-        if (e) setEmployer(e);
-      });
-    }
-  }, [job.employer, showCompany]);
-
   const isClosed =
     !job.is_active || (job.expires_at && new Date(job.expires_at) < new Date());
   const closingSoon =
@@ -46,13 +35,14 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
     .join(", ");
   const jobTypeLabel = JOB_TYPE_LABELS[job.job_type] ?? job.job_type;
   const posted = formatRelativeTime(job.posted_at);
+  const companyName = job.company_name?.trim();
   const initial =
-    employer?.company_name?.[0] ??
+    companyName?.[0] ??
     job.category?.name?.[0] ??
     job.title?.[0] ??
     "?";
   const meta = showCompany
-    ? [employer?.company_name, location].filter(Boolean).join(" · ")
+    ? [companyName, location].filter(Boolean).join(" · ")
     : location;
 
   const isList = variant === "list";
@@ -119,7 +109,7 @@ export function JobCard({ job, showCompany = true, variant = "grid" }: JobCardPr
   const salaryAndTime = (
     <>
       <span className="font-mono text-mono-sm text-text tabular-nums">
-        {job.salary_range || "Salary not listed"}
+        {formatSalary(job)}
       </span>
       <span
         className="font-label text-label-sm text-text-muted tabular-nums whitespace-nowrap"

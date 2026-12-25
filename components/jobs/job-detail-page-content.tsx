@@ -1,22 +1,20 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { JobService } from "@/lib/services/job";
-import { JobSeekerService } from "@/lib/services/job-seeker";
+import { ApplicationService } from "@/lib/services/application";
 import { EmployerService } from "@/lib/services/employer";
-import type { Job, Resume, Application } from "@/lib/types/api";
+import type { Job, Application } from "@/lib/types/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Drawer } from "@/components/ui/drawer";
-import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/ui/error-state";
+import { JobCard } from "@/components/jobs/job-card";
 import { getCachedEmployer } from "@/lib/cache";
 import { formatRelativeTime, formatDate } from "@/lib/utils";
-import { useToastUI } from "@/components/ui/toast";
+import { formatSalary } from "@/lib/utils/job";
 
 const JOB_TYPE_LABELS: Record<string, string> = {
   "full-time": "Full-time",
@@ -42,8 +40,6 @@ interface JobDetailPageProps {
 
 export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
   const { isAuthenticated, user, isLoading: authLoading } = useAuth();
-  const { toast } = useToastUI();
-  const router = useRouter();
 
   const [job, setJob] = useState<Job | null>(null);
   const [employer, setEmployer] = useState<{
@@ -55,21 +51,18 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [needsOwnerFallback, setNeedsOwnerFallback] = useState(false);
   const authRef = useRef({ user, isLoading: authLoading });
+  const deferredPublicErrorRef = useRef<Error | null>(null);
 
   useEffect(() => {
     authRef.current = { user, isLoading: authLoading };
   }, [user, authLoading]);
 
-  const [applyOpen, setApplyOpen] = useState(false);
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [selectedResume, setSelectedResume] = useState<string | null>(null);
-  const [coverLetter, setCoverLetter] = useState("");
-  const [applying, setApplying] = useState(false);
-  const [applyError, setApplyError] = useState("");
-
   const [existingApplication, setExistingApplication] = useState<
     Application | null
   >(null);
+  const [similarJobs, setSimilarJobs] = useState<Job[]>([]);
+  const [similarLoading, setSimilarLoading] = useState(false);
+  const [similarError, setSimilarError] = useState<string | null>(null);
 
   const isSeeker = user?.role === "job_seeker";
   const isEmployer = isAuthenticated && user?.role === "employer";
@@ -84,33 +77,54 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
       new Date(job.expires_at) < new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   );
 
-  const loadJob = useCallback(async () => {
+  const loadJob = useCallback(async (ownerFallbackOnly = false) => {
     setLoading(true);
     setError(null);
     setNeedsOwnerFallback(false);
     let deferForAuth = false;
     try {
       let jobRes: Job;
-      try {
-        jobRes = await JobService.getJobById(jobId);
-      } catch (publicError) {
-        const {
-          user: currentUser,
-          isLoading: isAuthLoading,
-        } = authRef.current;
-        if (isAuthLoading) {
-          deferForAuth = true;
-          setNeedsOwnerFallback(true);
-          return;
-        }
-        if (currentUser?.role !== "employer") throw publicError;
+      if (ownerFallbackOnly) {
+        // Auth has settled after the public lookup failed. Retry only the
+        // owner-scoped endpoint for employers; do not re-hit the public job
+        // detail endpoint a second time.
+        const { user: currentUser } = authRef.current;
+        const fallbackError =
+          deferredPublicErrorRef.current ?? new Error("Failed to load job");
+        if (currentUser?.role !== "employer") throw fallbackError;
         const ownedJob = await EmployerService.getJobById(jobId).catch(
           () => null
         );
         if (!ownedJob || ownedJob.employer !== currentUser.user_id) {
-          throw publicError;
+          throw fallbackError;
         }
         jobRes = ownedJob;
+      } else {
+        try {
+          jobRes = await JobService.getJobById(jobId);
+        } catch (publicError) {
+          const {
+            user: currentUser,
+            isLoading: isAuthLoading,
+          } = authRef.current;
+          if (isAuthLoading) {
+            deferredPublicErrorRef.current =
+              publicError instanceof Error
+                ? publicError
+                : new Error("Failed to load job");
+            deferForAuth = true;
+            setNeedsOwnerFallback(true);
+            return;
+          }
+          if (currentUser?.role !== "employer") throw publicError;
+          const ownedJob = await EmployerService.getJobById(jobId).catch(
+            () => null
+          );
+          if (!ownedJob || ownedJob.employer !== currentUser.user_id) {
+            throw publicError;
+          }
+          jobRes = ownedJob;
+        }
       }
       setJob(jobRes);
       if (jobRes.employer) {
@@ -138,78 +152,54 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
 
   useEffect(() => {
     if (!authLoading && needsOwnerFallback) {
-      loadJob();
+      loadJob(true);
     }
   }, [authLoading, needsOwnerFallback, loadJob]);
 
   useEffect(() => {
     if (!isSeeker || !user) return;
-    JobSeekerService.getApplications()
-      .then((res) => {
-        const app = res.results.find((a) =>
-          typeof a.job === "string" ? a.job === jobId : a.job?.job_id === jobId
-        );
+    let active = true;
+    ApplicationService.getAllApplications()
+      .then((apps) => {
+        if (!active) return;
+        const app = apps.find((a) => a.job === jobId);
         setExistingApplication(app ?? null);
       })
       .catch(() => {
         // Non-critical
       });
+    return () => {
+      active = false;
+    };
   }, [isSeeker, user, jobId]);
 
-  const loadResumes = useCallback(async () => {
-    if (!isSeeker) return;
-    try {
-      const res = await JobSeekerService.getResumes();
-      setResumes(res.results);
-      setSelectedResume((prev) =>
-        prev && res.results.some((r) => r.resume_id === prev)
-          ? prev
-          : res.results[0]?.resume_id ?? null
-      );
-    } catch {
-      // Non-critical
-    }
-  }, [isSeeker]);
-
   useEffect(() => {
-    if (applyOpen) loadResumes();
-  }, [applyOpen, loadResumes]);
-
-  const handleApply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedResume) {
-      setApplyError("Select a resume before applying.");
-      return;
-    }
-    if (!user) {
-      setApplyError("Sign in to apply for this role.");
-      return;
-    }
-    setApplyError("");
-    setApplying(true);
-    try {
-      const created = await JobSeekerService.createApplication({
-        job_seeker: user.user_id,
-        job: jobId,
-        resume: selectedResume,
-        cover_letter: coverLetter,
+    if (!job?.category?.category_id) return;
+    let active = true;
+    setSimilarLoading(true);
+    setSimilarError(null);
+    JobService.getJobs(1, { category: job.category.category_id })
+      .then((res) => {
+        if (!active) return;
+        setSimilarJobs(
+          (res.results ?? [])
+            .filter((item) => item.job_id !== jobId)
+            .slice(0, 3)
+        );
+      })
+      .catch((err) => {
+        if (!active) return;
+        setSimilarError(
+          err instanceof Error ? err.message : "Failed to load similar jobs"
+        );
+      })
+      .finally(() => {
+        if (active) setSimilarLoading(false);
       });
-      setApplying(false);
-      setApplyOpen(false);
-      setExistingApplication(created);
-      toast({
-        title: "Application sent",
-        description: `Your application for ${job?.title ?? "this role"} has been sent.`,
-        variant: "success",
-      });
-      router.push("/dashboard/applications");
-    } catch (err) {
-      setApplying(false);
-      setApplyError(
-        err instanceof Error ? err.message : "Failed to submit application"
-      );
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, [job?.category?.category_id, jobId]);
 
   if (loading) {
     return (
@@ -250,7 +240,8 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
     .join(", ");
   const jobTypeLabel = JOB_TYPE_LABELS[job.job_type] ?? job.job_type;
   const posted = formatRelativeTime(job.posted_at);
-  const companyName = employer?.company_name || "Company";
+  const companyName =
+    job.company_name?.trim() || employer?.company_name?.trim() || "Company";
   const initial = (companyName[0] || job.title[0] || "?").toUpperCase();
   const canApply = Boolean(isSeeker && isAuthenticated && !existingApplication);
   const statusMeta = existingApplication?.status
@@ -365,7 +356,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
                     Compensation
                   </span>
                   <span className="font-mono text-mono-sm text-text tabular-nums font-semibold text-right">
-                    {job.salary_range || "Not listed"}
+                    {formatSalary(job)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-16">
@@ -431,16 +422,14 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
                   </>
                 ) : canApply ? (
                   <>
-                    <Button
-                      type="button"
-                      onClick={() => setApplyOpen(true)}
-                      className="w-full"
-                    >
-                      Apply now
-                      <Icon name="arrow_forward" size={18} />
+                    <Button asChild className="w-full">
+                      <Link href={`/jobs/${jobId}/apply`}>
+                        Apply now
+                        <Icon name="arrow_forward" size={18} />
+                      </Link>
                     </Button>
                     <p className="font-label text-label-sm text-text-muted text-center">
-                      Select your resume on the next step
+                      Select your resume on the next page
                     </p>
                   </>
                 ) : isAuthenticated ? (
@@ -472,7 +461,7 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
             {employer && (
               <div className="bg-surface border border-border rounded-card p-24 shadow-sm flex flex-col gap-8">
                 <h3 className="font-title text-title-md text-text">
-                  About {employer.company_name}
+                  About {companyName}
                 </h3>
                 {employer.company_description ? (
                   <p className="font-body text-body-md text-text-muted">
@@ -498,143 +487,62 @@ export function JobDetailPageContent({ jobId }: JobDetailPageProps) {
             )}
           </aside>
         </div>
-      </div>
 
-      {/* Apply drawer */}
-      <Drawer open={applyOpen} onOpenChange={setApplyOpen} side="right">
-        <div className="flex flex-col gap-24">
-          <div className="flex flex-col gap-8">
-            <h2 className="font-headline text-title-lg text-text">
-              Apply to {job.title}
-            </h2>
-            <p className="font-body text-body-md text-text-muted">
-              Applying at {companyName}
-              {location ? ` · ${location}` : ""}
-            </p>
+        {/* Similar jobs */}
+        <section
+          aria-labelledby="similar-jobs-heading"
+          className="mt-48 flex flex-col gap-16"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-8">
+            <div>
+              <h2
+                id="similar-jobs-heading"
+                className="font-headline text-headline-sm md:text-headline-md text-text"
+              >
+                Similar jobs
+              </h2>
+              <p className="font-body text-body-md text-text-muted mt-4">
+                More roles in {job.category.name}
+              </p>
+            </div>
+            <Link
+              href={`/jobs?category=${job.category.category_id}`}
+              className="font-label text-label-lg text-primary hover:underline inline-flex items-center gap-4"
+            >
+              View all
+              <Icon name="arrow_forward" size={16} />
+            </Link>
           </div>
 
-          {resumes.length === 0 ? (
-            <div className="rounded-card border border-border bg-surface p-24 text-center flex flex-col items-center gap-16">
-              <Icon name="upload_file" size={28} className="text-text-muted" />
-              <div>
-                <p className="font-title text-title-md text-text">
-                  No resume uploaded yet
-                </p>
-                <p className="font-body text-body-md text-text-muted mt-4">
-                  Upload a resume to apply for this role.
-                </p>
-              </div>
-              <Button asChild onClick={() => setApplyOpen(false)}>
-                <Link href="/dashboard/profile">Upload a resume</Link>
-              </Button>
+          {similarLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-16">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-[220px] rounded-card border border-border bg-surface animate-pulse"
+                />
+              ))}
+            </div>
+          ) : similarError ? (
+            <div className="rounded-card border border-border bg-surface p-16 font-body text-body-md text-text-muted">
+              Couldn&apos;t load similar jobs right now.
+            </div>
+          ) : similarJobs.length === 0 ? (
+            <div className="rounded-card border border-border bg-surface p-24 font-body text-body-md text-text-muted">
+              No other open roles in this category right now.{" "}
+              <Link href="/jobs" className="text-primary hover:underline">
+                Browse all jobs
+              </Link>
             </div>
           ) : (
-            <form onSubmit={handleApply} className="flex flex-col gap-24">
-              <fieldset className="flex flex-col gap-8">
-                <legend className="font-label text-label-lg text-text mb-4">
-                  Choose a resume
-                </legend>
-                {resumes.map((r) => {
-                  const checked = selectedResume === r.resume_id;
-                  return (
-                    <label
-                      key={r.resume_id}
-                      className={`flex items-center gap-12 min-h-[44px] px-16 py-8 rounded-control border cursor-pointer transition-colors duration-150 ease-out ${
-                        checked
-                          ? "border-primary bg-primary-subtle"
-                          : "border-border bg-surface hover:border-primary"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="selected-resume"
-                        value={r.resume_id}
-                        checked={checked}
-                        onChange={() => setSelectedResume(r.resume_id)}
-                        className="sr-only peer"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={`flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border-2 ${
-                          checked ? "border-primary" : "border-border"
-                        }`}
-                      >
-                        <span
-                          className={`h-[10px] w-[10px] rounded-full bg-primary ${
-                            checked ? "opacity-100" : "opacity-0"
-                          }`}
-                        />
-                      </span>
-                      <span className="flex min-w-0 flex-1 items-center gap-12">
-                        <Icon
-                          name="description"
-                          size={20}
-                          className="text-text-muted shrink-0"
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-label text-label-lg text-text truncate">
-                            {r.file_path?.split("/").pop() || "Resume"}
-                          </span>
-                          <span className="block font-body text-body-sm text-text-muted truncate">
-                            Uploaded {formatDate(r.uploaded_at)}
-                          </span>
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </fieldset>
-
-              <div className="flex flex-col gap-8">
-                <label
-                  htmlFor="cover-letter"
-                  className="font-label text-label-lg text-text"
-                >
-                  Cover letter
-                </label>
-                <Textarea
-                  id="cover-letter"
-                  value={coverLetter}
-                  onChange={(e) => setCoverLetter(e.target.value)}
-                  placeholder="Share why you're a strong fit for this role."
-                  rows={6}
-                  className="w-full"
-                />
-                <p className="font-body text-body-xs text-text-muted tabular-nums">
-                  {coverLetter.length} characters
-                </p>
-              </div>
-
-              {applyError && (
-                <div
-                  role="alert"
-                  className="rounded-control border border-danger/30 bg-danger-subtle p-12 font-body text-body-md text-on-danger-subtle"
-                >
-                  {applyError}
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                disabled={applying || !selectedResume}
-                className="w-full"
-              >
-                {applying ? (
-                  <>
-                    <span className="h-[16px] w-[16px] rounded-full border-2 border-primary-foreground border-t-transparent animate-spin" />
-                    Sending application…
-                  </>
-                ) : (
-                  <>
-                    Send application
-                    <Icon name="arrow_forward" size={18} />
-                  </>
-                )}
-              </Button>
-            </form>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-16">
+              {similarJobs.map((item) => (
+                <JobCard key={item.job_id} job={item} />
+              ))}
+            </div>
           )}
-        </div>
-      </Drawer>
+        </section>
+      </div>
     </main>
   );
 }

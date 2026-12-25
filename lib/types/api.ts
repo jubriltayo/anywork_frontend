@@ -81,16 +81,23 @@ export interface JobLocation {
 }
 
 // Job Types
+export type SalaryCurrency = "NGN" | "USD" | "GBP" | "EUR";
+export type SalaryPeriod = "month" | "year";
+
 export interface Job {
   job_id: string;
   title: string;
   description: string;
-  salary_range?: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: SalaryCurrency;
+  salary_period: SalaryPeriod;
   job_type: "full-time" | "part-time" | "remote";
   posted_at: string;
   expires_at: string;
   is_active: boolean;
   employer: string;
+  company_name: string;
 
   location: JobLocation;
   category: Category;
@@ -101,7 +108,10 @@ export interface JobFormData {
   description: string;
   location_id: string;
   category_id: string;
-  salary_range?: string;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: SalaryCurrency;
+  salary_period: SalaryPeriod;
   job_type: "full-time" | "part-time" | "remote";
   expires_at: string;
 }
@@ -109,22 +119,37 @@ export interface JobFormData {
 export interface JobUpdateData {
   title?: string;
   description?: string;
-  location?: string;
-  category?: string;
-  salary_range?: string;
+  location_id?: string;
+  category_id?: string;
+  salary_min?: number | null;
+  salary_max?: number | null;
+  salary_currency?: SalaryCurrency;
+  salary_period?: SalaryPeriod;
   job_type?: "full-time" | "part-time" | "remote";
   expires_at?: string;
   is_active?: boolean;
 }
 
 // Application Types
+export interface ApplicationJobDetails {
+  title: string;
+  company: string;
+}
+
+export interface ApplicationResumeDetails {
+  resume_id: string;
+  file_url: string;
+  file_name: string;
+  uploaded_at: string;
+}
+
 export interface Application {
   application_id: string;
   cover_letter: string;
   status: "pending" | "reviewed" | "rejected" | "accepted";
   applied_at: string;
   job_seeker: string;
-  job: string | Job;
+  job: string;
   resume: string;
 
   job_seeker_details?: {
@@ -134,14 +159,8 @@ export interface Application {
     phone_number?: string;
     email: string;
   };
-  resume_details?: {
-    resume_id: string;
-    file_url: string;
-    file_name: string;
-    uploaded_at: string;
-  };
-
-  job_details?: Job;
+  resume_details?: ApplicationResumeDetails | null;
+  job_details?: ApplicationJobDetails;
 }
 
 export interface ApplicationFormData {
@@ -152,7 +171,6 @@ export interface ApplicationFormData {
 }
 
 export interface ApplicationUpdateData {
-  status?: "pending" | "reviewed" | "rejected" | "accepted";
   cover_letter?: string;
 }
 
@@ -160,6 +178,7 @@ export interface ApplicationUpdateData {
 export interface Resume {
   resume_id: string;
   file_path: string;
+  original_name: string;
   checksum: string;
   uploaded_at: string;
   job_seeker: string;

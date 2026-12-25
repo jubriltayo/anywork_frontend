@@ -7,15 +7,19 @@ import Link from "next/link";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useNotifications } from "@/lib/contexts/notification-context";
 import { JobSeekerService } from "@/lib/services/job-seeker";
 import { JobService } from "@/lib/services/job";
-import type { Job, Resume } from "@/lib/types/api";
+import type { Job, JobSeeker, Resume, Skill } from "@/lib/types/api";
+import { getJobSeekerProfileCompletion } from "@/lib/profile-completeness";
+import { ProfileOnboardingPrompt } from "@/components/profile/profile-onboarding-prompt";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/ui/error-state";
 import { Icon } from "@/components/ui/icon";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { formatSalary } from "@/lib/utils/job";
 import { cn } from "@/lib/utils";
 
 const JOB_TYPE_LABELS: Record<string, string> = {
@@ -29,9 +33,12 @@ export function ApplyPageContent() {
   const params = useParams();
   const jobId = params.id as string;
   const { user, isAuthenticated, isLoading } = useAuth();
+  const { refreshNotifications } = useNotifications();
 
   const [job, setJob] = useState<Job | null>(null);
   const [resumes, setResumes] = useState<Resume[]>([]);
+  const [profile, setProfile] = useState<JobSeeker | null>(null);
+  const [skills, setSkills] = useState<Skill[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedResume, setSelectedResume] = useState("");
@@ -41,17 +48,22 @@ export function ApplyPageContent() {
   const [success, setSuccess] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!user) return;
     setLoading(true);
     setLoadError(null);
     try {
-      const [jobRes, resumesRes] = await Promise.all([
+      const [jobRes, resumesData, profileRes, skillsRes] = await Promise.all([
         JobService.getJobById(jobId),
-        JobSeekerService.getResumes(),
+        JobSeekerService.getAllResumes(),
+        JobSeekerService.getProfile(user.user_id),
+        JobSeekerService.getAllSkills(),
       ]);
       setJob(jobRes);
-      setResumes(resumesRes.results);
-      if (resumesRes.results.length > 0) {
-        setSelectedResume(resumesRes.results[0].resume_id);
+      setResumes(resumesData);
+      setProfile(profileRes);
+      setSkills(skillsRes);
+      if (resumesData.length > 0) {
+        setSelectedResume(resumesData[0].resume_id);
       }
     } catch (err) {
       setLoadError(
@@ -60,7 +72,7 @@ export function ApplyPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [jobId]);
+  }, [jobId, user]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -71,8 +83,18 @@ export function ApplyPageContent() {
     loadData();
   }, [isLoading, isAuthenticated, user, router, loadData, jobId]);
 
+  const profileCompletion = getJobSeekerProfileCompletion(
+    profile,
+    resumes,
+    skills
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profileCompletion.isComplete) {
+      setError("Complete your profile before sending your application.");
+      return;
+    }
     if (!selectedResume) {
       setError("Select a resume before sending your application.");
       return;
@@ -87,6 +109,7 @@ export function ApplyPageContent() {
         resume: selectedResume,
         cover_letter: coverLetter,
       });
+      void refreshNotifications();
       setSuccess(true);
       setTimeout(() => router.push("/dashboard/applications"), 2500);
     } catch (err) {
@@ -220,6 +243,48 @@ export function ApplyPageContent() {
     );
   }
 
+  if (!profileCompletion.isComplete) {
+    return (
+      <>
+        <Navbar />
+        <main className="bg-bg min-h-screen flex-1">
+          <div className="max-w-[1024px] mx-auto px-16 lg:px-24 py-32">
+            <nav
+              aria-label="Breadcrumb"
+              className="flex flex-wrap items-center gap-8 text-text-muted mb-24"
+            >
+              <Link
+                href={`/jobs/${jobId}`}
+                className="inline-flex items-center gap-4 font-label text-label-md hover:text-primary transition-colors duration-150 ease-out"
+              >
+                <Icon name="arrow_back" size={16} />
+                Back to job
+              </Link>
+            </nav>
+            <div className="max-w-3xl mx-auto flex flex-col gap-24">
+              <ProfileOnboardingPrompt
+                role="job_seeker"
+                completion={profileCompletion}
+                title="Complete your profile to apply"
+                description={`Before applying to ${job.title}, finish setting up your profile so employers know who you are and which resume to review.`}
+                actionLabel="Complete profile"
+              />
+              <div>
+                <Button asChild variant="secondary">
+                  <Link href={`/jobs/${jobId}`}>
+                    <Icon name="arrow_back" size={16} />
+                    Back to job
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
   return (
     <>
       <Navbar />
@@ -285,6 +350,10 @@ export function ApplyPageContent() {
                     <div className="flex flex-col gap-8">
                       {resumes.map((resume) => {
                         const checked = selectedResume === resume.resume_id;
+                        const resumeName = resume.original_name?.trim();
+                        const resumeLabel =
+                          resumeName ||
+                          `Resume, uploaded ${formatDateTime(resume.uploaded_at)}`;
                         return (
                           <label
                             key={resume.resume_id}
@@ -314,11 +383,11 @@ export function ApplyPageContent() {
                               )}
                             />
                             <span className="flex min-w-0 flex-1 flex-col">
-                              <span className="font-label text-label-lg text-text truncate">
-                                {resume.file_path?.split("/").pop() || "Resume"}
-                              </span>
-                              <span className="font-body text-body-sm text-text-muted">
-                                Uploaded {formatDate(resume.uploaded_at)}
+                              <span
+                                className="font-label text-label-lg text-text truncate"
+                                title={resumeLabel}
+                              >
+                                {resumeLabel}
                               </span>
                             </span>
                             {checked && (
@@ -424,7 +493,7 @@ export function ApplyPageContent() {
                   Compensation
                 </span>
                 <span className="font-mono text-mono-sm text-text tabular-nums text-right">
-                  {job.salary_range || "Not listed"}
+                  {formatSalary(job)}
                 </span>
               </div>
               <p className="font-label text-label-sm text-text-muted">

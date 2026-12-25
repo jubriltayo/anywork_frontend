@@ -10,6 +10,7 @@ import { JobService } from "@/lib/services/job";
 import type { Category, Job } from "@/lib/types/api";
 import { ErrorState } from "@/components/ui/error-state";
 import { formatRelativeTime, formatDate } from "@/lib/utils";
+import { formatSalary } from "@/lib/utils/job";
 
 const CATEGORY_THEMES = [
   {
@@ -167,7 +168,7 @@ export function HomePageContent() {
                     type="search"
                     name="search"
                     aria-label="Job title, skill, or keyword"
-                    placeholder="Role, skill, or company"
+                    placeholder="Job title, company or category"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="min-h-[44px] w-full rounded-control border-0 bg-transparent pl-[40px] pr-8 py-8 font-body text-body-md text-text placeholder:text-text-muted focus:ring-2 focus:ring-primary focus:outline-none"
@@ -184,7 +185,7 @@ export function HomePageContent() {
                     type="text"
                     name="location"
                     aria-label="City, country, or remote"
-                    placeholder="Lagos or Remote"
+                    placeholder="City or state"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className="min-h-[44px] w-full rounded-control border-0 bg-transparent pl-[40px] pr-8 py-8 font-body text-body-md text-text placeholder:text-text-muted focus:ring-2 focus:ring-primary focus:outline-none"
@@ -246,7 +247,7 @@ export function HomePageContent() {
                       {featuredJob.title}
                     </p>
                     <p className="font-mono text-mono-sm text-text-muted tabular-nums truncate">
-                      {[featuredJob.category?.name, featuredJob.salary_range || featuredJob.location?.city]
+                      {[featuredJob.category?.name, formatSalary(featuredJob)]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -259,6 +260,31 @@ export function HomePageContent() {
                 </Link>
               )}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Real API-backed stats strip */}
+      <section
+        aria-label="Anywork at a glance"
+        className="border-b border-border bg-surface"
+      >
+        <div className="max-w-[1280px] mx-auto px-16 lg:px-24 py-24 grid grid-cols-2 gap-16">
+          <div className="rounded-lg border border-border bg-surface-subtle/60 px-24 py-16">
+            <p className="font-label text-label-md text-text-muted">
+              Open roles
+            </p>
+            <p className="mt-4 font-headline text-headline-sm text-text tabular-nums">
+              {loadingJobs ? "…" : totalCount.toLocaleString()}
+            </p>
+          </div>
+          <div className="rounded-lg border border-border bg-surface-subtle/60 px-24 py-16">
+            <p className="font-label text-label-md text-text-muted">
+              Job categories
+            </p>
+            <p className="mt-4 font-headline text-headline-sm text-text tabular-nums">
+              {loadingCategories ? "…" : categories.length.toLocaleString()}
+            </p>
           </div>
         </div>
       </section>

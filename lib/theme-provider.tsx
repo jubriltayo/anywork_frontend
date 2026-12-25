@@ -33,7 +33,6 @@ function getStoredTheme(): Theme {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("system");
   const [resolved, setResolved] = useState<"light" | "dark">("light");
-  const [mounted, setMounted] = useState(false);
 
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
@@ -59,7 +58,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    setMounted(true);
     const stored = getStoredTheme();
     setThemeState(stored);
     const resolvedTheme = stored === "system" ? getSystemTheme() : stored;
@@ -81,10 +79,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     media.addEventListener("change", handler);
     return () => media.removeEventListener("change", handler);
   }, [theme]);
-
-  if (!mounted) {
-    return <>{children}</>;
-  }
 
   return (
     <ThemeContext.Provider value={{ theme, resolved, setTheme, toggleTheme }}>

@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api/client";
+import { fetchAllPages } from "@/lib/api/pagination";
 import type {
   PaginatedResponse,
   JobSeeker,
@@ -57,6 +58,18 @@ export class JobSeekerService {
   static async getResumes(): Promise<PaginatedResponse<Resume>> {
     try {
       return await apiClient.get<PaginatedResponse<Resume>>("/resumes/");
+    } catch (error) {
+      throw new Error(
+        error instanceof Error ? error.message : "Failed to fetch resumes"
+      );
+    }
+  }
+
+  static async getAllResumes(): Promise<Resume[]> {
+    try {
+      return await fetchAllPages((page) =>
+        apiClient.get<PaginatedResponse<Resume>>("/resumes/", { page })
+      );
     } catch (error) {
       throw new Error(
         error instanceof Error ? error.message : "Failed to fetch resumes"
@@ -143,6 +156,18 @@ export class JobSeekerService {
   static async getSkills(): Promise<PaginatedResponse<Skill>> {
     try {
       return await apiClient.get<PaginatedResponse<Skill>>("/skills/");
+    } catch (error) {
+      throw new Error(
+        error instanceof Error ? error.message : "Failed to fetch skills"
+      );
+    }
+  }
+
+  static async getAllSkills(): Promise<Skill[]> {
+    try {
+      return await fetchAllPages((page) =>
+        apiClient.get<PaginatedResponse<Skill>>("/skills/", { page })
+      );
     } catch (error) {
       throw new Error(
         error instanceof Error ? error.message : "Failed to fetch skills"

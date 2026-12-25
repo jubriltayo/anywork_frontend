@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
-import { useJobs } from "@/lib/hooks/use-jobs";
+import { useJobs, type JobSort } from "@/lib/hooks/use-jobs";
 import { JobService } from "@/lib/services/job";
 import { JobCard } from "@/components/jobs/job-card";
 import { Button } from "@/components/ui/button";
@@ -15,16 +15,45 @@ import { Pagination } from "@/components/ui/pagination";
 import type { JobSearchFilters } from "@/lib/types/api";
 import { cn } from "@/lib/utils";
 
-const PAGE_SIZE = 10;
-
 const JOB_TYPE_OPTIONS = [
   { value: "full-time", label: "Full-time" },
   { value: "part-time", label: "Part-time" },
   { value: "remote", label: "Remote" },
 ];
 
+const SORT_OPTIONS: { value: JobSort; label: string }[] = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "salary_desc", label: "Highest salary" },
+  { value: "salary_asc", label: "Lowest salary" },
+];
+
+function parseSort(value: string | null): JobSort {
+  return SORT_OPTIONS.some((option) => option.value === value)
+    ? (value as JobSort)
+    : "newest";
+}
+
 function jobTypeLabel(value: string): string {
   return JOB_TYPE_OPTIONS.find((t) => t.value === value)?.label ?? value;
+}
+
+function filtersFromParams(params: URLSearchParams): JobSearchFilters {
+  return {
+    search: params.get("search") || undefined,
+    job_type: params.get("job_type") || undefined,
+    location: params.get("location") || undefined,
+    category: params.get("category") || undefined,
+  };
+}
+
+function sameFilters(a: JobSearchFilters, b: JobSearchFilters): boolean {
+  return (
+    (a.search ?? "") === (b.search ?? "") &&
+    (a.job_type ?? "") === (b.job_type ?? "") &&
+    (a.location ?? "") === (b.location ?? "") &&
+    (a.category ?? "") === (b.category ?? "")
+  );
 }
 
 export function JobsPageContent() {
@@ -34,10 +63,8 @@ export function JobsPageContent() {
 
   const [initialParams] = useState(() => ({
     page: Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1),
-    search: searchParams.get("search") || undefined,
-    job_type: searchParams.get("job_type") || undefined,
-    location: searchParams.get("location") || undefined,
-    category: searchParams.get("category") || undefined,
+    filters: filtersFromParams(searchParams),
+    sort: parseSort(searchParams.get("sort")),
   }));
 
   const {
@@ -46,18 +73,11 @@ export function JobsPageContent() {
     error,
     filters,
     page,
+    pageCount,
     totalCount,
-    hasNext,
-    hasPrevious,
-    updateFilters,
-    clearFilters,
-    setPage,
-  } = useJobs(initialParams.page, {
-    search: initialParams.search,
-    job_type: initialParams.job_type,
-    location: initialParams.location,
-    category: initialParams.category,
-  });
+    sort,
+    syncQuery,
+  } = useJobs(initialParams.page, initialParams.filters, initialParams.sort);
 
   const [categories, setCategories] = useState<
     { category_id: string; name: string }[]
@@ -67,21 +87,44 @@ export function JobsPageContent() {
   >([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [locationFilter, setLocationFilter] = useState(
-    initialParams.location || ""
+    initialParams.filters.location || ""
   );
   const [categoryFilter, setCategoryFilter] = useState(
-    initialParams.category || ""
+    initialParams.filters.category || ""
   );
   const [jobTypeFilter, setJobTypeFilter] = useState(
-    initialParams.job_type || ""
+    initialParams.filters.job_type || ""
   );
-  const [searchQuery, setSearchQuery] = useState(initialParams.search || "");
+  const [searchQuery, setSearchQuery] = useState(
+    initialParams.filters.search || ""
+  );
 
   const hasActiveFilters =
     Boolean(filters.search) ||
     Boolean(filters.job_type) ||
     Boolean(filters.location) ||
     Boolean(filters.category);
+
+  useEffect(() => {
+    const nextFilters = filtersFromParams(searchParams);
+    const nextPage = Math.max(
+      1,
+      parseInt(searchParams.get("page") || "1", 10) || 1
+    );
+    const nextSort = parseSort(searchParams.get("sort"));
+
+    if (
+      !sameFilters(filters, nextFilters) ||
+      page !== nextPage ||
+      sort !== nextSort
+    ) {
+      syncQuery(nextFilters, nextPage, nextSort);
+      setSearchQuery(nextFilters.search ?? "");
+      setJobTypeFilter(nextFilters.job_type ?? "");
+      setLocationFilter(nextFilters.location ?? "");
+      setCategoryFilter(nextFilters.category ?? "");
+    }
+  }, [searchParams, filters, page, sort, syncQuery]);
 
   useEffect(() => {
     let mounted = true;
@@ -105,17 +148,22 @@ export function JobsPageContent() {
   }, []);
 
   const syncUrl = useCallback(
-    (newFilters: JobSearchFilters, nextPage?: number) => {
+    (
+      newFilters: JobSearchFilters,
+      nextPage?: number,
+      nextSort: JobSort = sort
+    ) => {
       const params = new URLSearchParams();
       if (newFilters.search) params.set("search", newFilters.search);
       if (newFilters.job_type) params.set("job_type", newFilters.job_type);
       if (newFilters.location) params.set("location", newFilters.location);
       if (newFilters.category) params.set("category", newFilters.category);
+      if (nextSort !== "newest") params.set("sort", nextSort);
       if (nextPage && nextPage > 1) params.set("page", String(nextPage));
       const query = params.toString();
       router.push(query ? `${pathname}?${query}` : pathname);
     },
-    [router, pathname]
+    [router, pathname, sort]
   );
 
   const applyFilters = useCallback(
@@ -131,10 +179,9 @@ export function JobsPageContent() {
         location: (override?.location ?? locationFilter) || undefined,
         category: (override?.category ?? categoryFilter) || undefined,
       };
-      updateFilters(next);
-      syncUrl(next);
+      syncUrl(next, 1);
     },
-    [searchQuery, jobTypeFilter, locationFilter, categoryFilter, updateFilters, syncUrl]
+    [searchQuery, jobTypeFilter, locationFilter, categoryFilter, syncUrl]
   );
 
   const removeFilter = useCallback(
@@ -145,20 +192,18 @@ export function JobsPageContent() {
       if (key === "job_type") setJobTypeFilter("");
       if (key === "location") setLocationFilter("");
       if (key === "category") setCategoryFilter("");
-      updateFilters(next);
-      syncUrl(next);
+      syncUrl(next, 1);
     },
-    [filters, updateFilters, syncUrl]
+    [filters, syncUrl]
   );
 
   const handleClearAll = useCallback(() => {
-    clearFilters();
     setSearchQuery("");
     setJobTypeFilter("");
     setLocationFilter("");
     setCategoryFilter("");
-    syncUrl({});
-  }, [clearFilters, syncUrl]);
+    syncUrl({}, 1);
+  }, [syncUrl]);
 
   const handleSearchSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -180,10 +225,13 @@ export function JobsPageContent() {
     applyFilters({ location: value });
   };
 
+  const handleSortChange = (value: string) => {
+    const nextSort = parseSort(value);
+    syncUrl(filters, 1, nextSort);
+  };
+
   const handlePageChange = (nextPage: number) => {
-    setPage(nextPage);
-    const params: JobSearchFilters = { ...filters };
-    syncUrl(params, nextPage);
+    syncUrl(filters, nextPage, sort);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -203,7 +251,6 @@ export function JobsPageContent() {
   if (filters.location)
     activeChips.push({ key: "location", label: filters.location });
 
-  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const countLabel = loading
     ? "Loading open roles…"
     : error
@@ -275,7 +322,7 @@ export function JobsPageContent() {
                 type="search"
                 name="search"
                 aria-label="Search jobs"
-                placeholder="Search job title, skill, or company"
+                placeholder="Job title, company or category"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="min-h-[44px] w-full rounded-control border-0 bg-transparent pl-[40px] pr-16 py-8 font-body text-body-md text-text placeholder:text-text-muted focus:ring-2 focus:ring-primary focus:outline-none"
@@ -291,7 +338,7 @@ export function JobsPageContent() {
                 type="text"
                 name="location"
                 aria-label="Location"
-                placeholder="City, state, or Remote"
+                placeholder="City or state"
                 value={locationFilter}
                 onChange={(e) => setLocationFilter(e.target.value)}
                 onKeyDown={(e) => {
@@ -357,6 +404,35 @@ export function JobsPageContent() {
               </div>
             )}
 
+            {!error && (
+              <div className="flex flex-wrap items-center justify-between gap-12">
+                <p className="font-label text-label-md text-text-muted">
+                  Showing {jobs.length} of {totalCount.toLocaleString()}{" "}
+                  {totalCount === 1 ? "role" : "roles"}
+                </p>
+                <div className="flex items-center gap-8">
+                  <label
+                    htmlFor="jobs-sort"
+                    className="font-label text-label-md text-text-muted"
+                  >
+                    Sort by
+                  </label>
+                  <Select
+                    id="jobs-sort"
+                    value={sort}
+                    onChange={(e) => handleSortChange(e.target.value)}
+                    className="min-h-[40px] w-auto text-body-sm"
+                  >
+                    {SORT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+            )}
+
             {error ? (
               <ErrorState
                 title="Unable to load jobs"
@@ -387,7 +463,7 @@ export function JobsPageContent() {
               </div>
             )}
 
-            {(hasNext || hasPrevious) && !loading && !error && (
+            {pageCount > 1 && !loading && !error && (
               <Pagination
                 page={page}
                 pageCount={pageCount}
