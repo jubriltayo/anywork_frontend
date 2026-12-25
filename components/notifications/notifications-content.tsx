@@ -29,8 +29,28 @@ export function NotificationsContent() {
     markAllAsRead,
     deleteNotification,
   } = useNotifications();
+  const [openedRefreshPending, setOpenedRefreshPending] = useState(true);
 
-  const showLoading = authLoading || !isAuthenticated || loading;
+  useEffect(() => {
+    if (authLoading) return;
+
+    if (!isAuthenticated) {
+      setOpenedRefreshPending(false);
+      return;
+    }
+
+    let active = true;
+    refreshNotifications().finally(() => {
+      if (active) setOpenedRefreshPending(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, isAuthenticated, refreshNotifications]);
+
+  const showLoading =
+    authLoading || !isAuthenticated || loading || openedRefreshPending;
 
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -41,6 +61,19 @@ export function NotificationsContent() {
     filter === "unread"
       ? notifications.filter((n) => !n.is_read)
       : notifications;
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const groupedVisible = [
+    {
+      label: "Today",
+      items: visible.filter((n) => new Date(n.created_at) >= startOfToday),
+    },
+    {
+      label: "Earlier",
+      items: visible.filter((n) => new Date(n.created_at) < startOfToday),
+    },
+  ].filter((group) => group.items.length > 0);
 
   const handleMarkAll = async () => {
     setMarkingAll(true);
@@ -99,46 +132,45 @@ export function NotificationsContent() {
               Updates about your applications and account.
             </p>
           </div>
-          {unreadCount > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleMarkAll}
-              disabled={markingAll}
-              className="self-start sm:self-auto"
-            >
-              <Icon name="done_all" size={18} />
-              {markingAll ? "Marking as read…" : "Mark all as read"}
-            </Button>
-          )}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Notification filter"
-          className="flex items-center gap-8"
-        >
-          {tabs.map((tab) => {
-            const active = filter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFilter(tab.key)}
-                className={cn(
-                  "inline-flex min-h-[44px] items-center rounded-full border px-16 py-8 font-label text-label-lg transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                  active
-                    ? "border-transparent bg-primary-subtle text-on-primary-subtle"
-                    : "border-border bg-surface text-text-muted hover:bg-surface-subtle hover:text-text"
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-12">
+          <div
+            role="tablist"
+            aria-label="Notification filter"
+            className="flex items-center gap-8"
+          >
+            {tabs.map((tab) => {
+              const active = filter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(tab.key)}
+                  className={cn(
+                    "inline-flex min-h-[44px] items-center rounded-full border px-16 py-8 font-label text-label-lg transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    active
+                      ? "border-transparent bg-primary-subtle text-on-primary-subtle"
+                      : "border-border bg-surface text-text-muted hover:bg-surface-subtle hover:text-text"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleMarkAll}
+            disabled={markingAll || unreadCount === 0}
+          >
+            <Icon name="done_all" size={18} />
+            {markingAll ? "Marking as read…" : "Mark all as read"}
+          </Button>
         </div>
 
         {actionError && (
@@ -196,15 +228,35 @@ export function NotificationsContent() {
         ) : (
           <section
             aria-label="Notification feed"
-            className="flex flex-col gap-12"
+            className="flex flex-col gap-24"
           >
-            {visible.map((n) => (
-              <article
+            {groupedVisible.map((group) => (
+              <div key={group.label} className="flex flex-col gap-12">
+                <h2 className="font-label text-label-md uppercase tracking-wide text-text-muted">
+                  {group.label}
+                </h2>
+                {group.items.map((n) => (
+                  <article
                 key={n.notification_id}
-                className={cn(
-                  "flex items-start gap-12 rounded-lg border p-16 shadow-sm transition-colors duration-150 ease-out",
+                role={!n.is_read ? "button" : undefined}
+                tabIndex={!n.is_read ? 0 : undefined}
+                aria-label={
                   !n.is_read
-                    ? "border-primary/40 bg-primary-subtle/40"
+                    ? `Mark notification as read: ${n.message}`
+                    : undefined
+                }
+                onClick={() => handleMarkOne(n)}
+                onKeyDown={(e) => {
+                  if (n.is_read || e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleMarkOne(n);
+                  }
+                }}
+                className={cn(
+                  "flex items-start gap-12 rounded-lg border p-16 shadow-sm transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  !n.is_read
+                    ? "cursor-pointer border-primary/40 bg-primary-subtle/40 hover:border-primary/60 hover:bg-primary-subtle/60"
                     : "border-border bg-surface"
                 )}
               >
@@ -249,20 +301,12 @@ export function NotificationsContent() {
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col gap-4 sm:flex-row">
-                  {!n.is_read && (
-                    <button
-                      type="button"
-                      onClick={() => handleMarkOne(n)}
-                      aria-label="Mark notification as read"
-                      title="Mark as read"
-                      className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-control text-text-muted hover:bg-surface hover:text-primary transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    >
-                      <Icon name="check" size={18} />
-                    </button>
-                  )}
                   <button
                     type="button"
-                    onClick={() => handleDelete(n.notification_id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(n.notification_id);
+                    }}
                     disabled={workingId === n.notification_id}
                     aria-label="Delete notification"
                     title="Delete notification"
@@ -272,6 +316,8 @@ export function NotificationsContent() {
                   </button>
                 </div>
               </article>
+                ))}
+              </div>
             ))}
           </section>
         )}

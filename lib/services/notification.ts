@@ -1,15 +1,34 @@
 import { apiClient } from "@/lib/api/client";
+import { fetchAllPages } from "@/lib/api/pagination";
 import type {
   PaginatedResponse,
   Notification,
   NotificationFormData,
 } from "@/lib/types/api";
 
+export interface MarkAllAsReadResponse {
+  updated: number;
+}
+
 export class NotificationService {
   static async getNotifications(): Promise<PaginatedResponse<Notification>> {
     try {
       return await apiClient.get<PaginatedResponse<Notification>>(
         "/notifications/"
+      );
+    } catch (error) {
+      throw new Error(
+        error instanceof Error ? error.message : "Failed to fetch notifications"
+      );
+    }
+  }
+
+  static async getAllNotifications(): Promise<Notification[]> {
+    try {
+      return await fetchAllPages((page) =>
+        apiClient.get<PaginatedResponse<Notification>>("/notifications/", {
+          page,
+        })
       );
     } catch (error) {
       throw new Error(
@@ -77,16 +96,18 @@ export class NotificationService {
     }
   }
 
-  static async markAllAsRead(): Promise<void> {
+  static async markAllAsRead(): Promise<MarkAllAsReadResponse> {
     try {
-      const notifications = await this.getNotifications();
-      const unreadNotifications = notifications.results.filter(
-        (n) => !n.is_read
+      const response = await apiClient.post<MarkAllAsReadResponse>(
+        "/notifications/mark-all-as-read/",
+        {}
       );
 
-      await Promise.all(
-        unreadNotifications.map((n) => this.markAsRead(n.notification_id))
-      );
+      if (!response || typeof response.updated !== "number") {
+        throw new Error("Failed to mark all notifications as read");
+      }
+
+      return response;
     } catch (error) {
       throw new Error(
         error instanceof Error
