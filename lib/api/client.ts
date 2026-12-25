@@ -14,24 +14,54 @@ function extractErrorMessage(data: unknown, status: number): string {
     const obj = data as Record<string, unknown>;
     if (typeof obj.detail === "string") return obj.detail;
     if (typeof obj.message === "string") return obj.message;
-    const firstKey = Object.keys(obj)[0];
-    if (firstKey) {
-      const val = obj[firstKey];
-      if (Array.isArray(val) && typeof val[0] === "string") return val[0];
-      if (typeof val === "string") return val;
+    const messages: string[] = [];
+    for (const val of Object.values(obj)) {
+      if (typeof val === "string") {
+        messages.push(val);
+      } else if (Array.isArray(val)) {
+        for (const item of val) {
+          if (typeof item === "string") messages.push(item);
+        }
+      }
     }
+    if (messages.length > 0) return messages.join(" ");
   }
 
   return `Something went wrong (${status})`;
 }
 
+function extractFieldErrors(data: unknown): Record<string, string> {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+
+  const fieldErrors: Record<string, string> = {};
+  for (const [field, value] of Object.entries(data)) {
+    if (field === "detail" || field === "message") continue;
+    let message = "";
+    if (typeof value === "string") {
+      message = value;
+    } else if (Array.isArray(value)) {
+      message = value
+        .filter((item): item is string => typeof item === "string")
+        .join(" ");
+    }
+    if (message) fieldErrors[field] = message;
+  }
+  return fieldErrors;
+}
+
 export class ApiError extends Error {
   status: number;
+  fieldErrors: Record<string, string>;
 
-  constructor(message: string, status: number) {
+  constructor(
+    message: string,
+    status: number,
+    fieldErrors: Record<string, string> = {}
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -99,7 +129,8 @@ class ApiClient {
       const errorData = await response.json().catch(() => null);
       throw new ApiError(
         extractErrorMessage(errorData, response.status),
-        response.status
+        response.status,
+        extractFieldErrors(errorData)
       );
     }
 
