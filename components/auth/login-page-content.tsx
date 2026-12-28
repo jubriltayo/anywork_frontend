@@ -11,6 +11,21 @@ import { Icon } from "@/components/ui/icon";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { AuthBrandPanel } from "@/components/auth/auth-brand-panel";
 
+const DEMO_ACCOUNTS = {
+  job_seeker: {
+    email: "demo.seeker@example.com",
+    password: "anywork-demo",
+    label: "Try as job seeker",
+  },
+  employer: {
+    email: "demo.employer@example.com",
+    password: "anywork-demo",
+    label: "Try as employer",
+  },
+} as const;
+
+type DemoRole = keyof typeof DEMO_ACCOUNTS;
+
 export function LoginPageContent() {
   const router = useRouter();
   const { login, isAuthenticated, isLoading, authError } = useAuth();
@@ -19,6 +34,8 @@ export function LoginPageContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<DemoRole | null>(null);
+  const busy = loading || demoLoading !== null;
 
   useEffect(() => {
     if (isLoading || !isAuthenticated) return;
@@ -27,19 +44,36 @@ export function LoginPageContent() {
     router.push(callback);
   }, [isAuthenticated, isLoading, router]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const attemptLogin = async (emailValue: string, passwordValue: string) => {
     setError("");
-    setLoading(true);
     try {
-      const response = await login(email, password);
+      const response = await login(emailValue, passwordValue);
       if (!response.success) {
         setError(response.error || "Invalid email or password");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setLoading(true);
+    try {
+      await attemptLogin(email, password);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async (role: DemoRole) => {
+    if (busy) return;
+    setDemoLoading(role);
+    try {
+      await attemptLogin(DEMO_ACCOUNTS[role].email, DEMO_ACCOUNTS[role].password);
+    } finally {
+      setDemoLoading(null);
     }
   };
 
@@ -183,7 +217,7 @@ export function LoginPageContent() {
 
             <Button
               type="submit"
-              disabled={loading}
+              disabled={busy}
               className="mt-8 w-full"
             >
               {loading ? (
@@ -199,6 +233,51 @@ export function LoginPageContent() {
               )}
             </Button>
           </form>
+
+          <section
+            aria-labelledby="demo-accounts-heading"
+            className="flex flex-col gap-12 rounded-lg border border-border bg-surface-subtle/50 p-16"
+          >
+            <div className="flex flex-col gap-4">
+              <h2
+                id="demo-accounts-heading"
+                className="font-title text-title-md text-text"
+              >
+                Just exploring? Try a demo account
+              </h2>
+              <p className="font-body text-body-sm text-text-muted">
+                Demo data is fictional and shared with other visitors.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
+              {(Object.keys(DEMO_ACCOUNTS) as DemoRole[]).map((role) => {
+                const isDemoLoading = demoLoading === role;
+                return (
+                  <Button
+                    key={role}
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleDemoLogin(role)}
+                    disabled={busy}
+                    className="w-full"
+                  >
+                    {isDemoLoading ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="h-[16px] w-[16px] rounded-full border-2 border-primary border-t-transparent animate-spin"
+                        />
+                        Signing in…
+                      </>
+                    ) : (
+                      DEMO_ACCOUNTS[role].label
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
+          </section>
 
           <p className="font-body text-body-md text-text-muted text-center">
             New to Anywork?{" "}
